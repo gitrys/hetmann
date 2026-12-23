@@ -180,7 +180,7 @@ private:
         static const char *ROEMISCH[] = {"I", "II", "III"};
         std::vector<SpielZeile> sz;
         for (auto &t : kern_.spiele) {
-            SpielZeile z;
+            SpielZeile z{};
             z.name = SharedString(t.name);
             z.kurz = SharedString(t.kurz);
             z.roemisch = SharedString(std::string(ROEMISCH[t.teil - 1]) + ". " + t.kurz);
@@ -237,7 +237,7 @@ private:
         const std::string gewaehlt = klang(s);
         for (size_t i = 0; i < KLAENGE.size(); ++i) {
             const std::string k = KLAENGE[i];
-            Klang z;
+            Klang z{};
             z.name = SharedString(NAMEN[i].lang);
             z.kurz = SharedString(NAMEN[i].kurz);
             z.bereit = klang_bereit(s, k);
@@ -246,7 +246,7 @@ private:
             std::vector<Weg> wege;
             std::vector<std::string> ziele;
             auto weg = [&](const std::string &name, const std::string &wert, const std::string &knopf, const std::string &ziel) {
-                Weg g;
+                Weg g{};
                 g.name = SharedString(name);
                 g.wert = SharedString(wert);
                 g.knopf = SharedString(knopf);
@@ -295,8 +295,8 @@ private:
         std::vector<ExtraZeile> zeilen;
         int an = 0, haken = 0, offen = 0;
         for (auto &x : s.extras) {
-            if (s.hat_klang() && KLANG_EXTRAS.count(x.id)) continue;
-            ExtraZeile z;
+            if (x.gehoert_zu_haken || (s.hat_klang() && KLANG_EXTRAS.count(x.id))) continue;
+            ExtraZeile z{};
             z.name = SharedString(x.name);
             z.info = SharedString(x.beschreibung + (x.aendert_spielverlauf ? "\nÄndert den Spielverlauf. Vor dem ersten Start damit legt der Starter eine Sicherung deiner Spielstände an." : ""));
             z.haken = x.art == Extra::Haken;
@@ -304,7 +304,16 @@ private:
             z.pfad = x.art == Extra::Pfad;
             z.aus = !extra_gilt(s, x);
             const std::string wert = extra_wert(s, x);
-            z.an = z.haken && wert == "1" && !z.aus;
+            z.an = extra_an(s, x);
+            if (const Extra *d = x.datei.empty() ? nullptr : s.extra(x.datei)) {
+                bool ok = extra_pfad_ok(s, *d), eigener = s.wahl.extras.count(d->id);
+                z.hat_datei = true;
+                z.datei_fehlt = !ok;
+                z.datei.wert = SharedString(ok || eigener ? text(extra_pfad(s, *d)) : "Noch nicht gewählt");
+                z.datei.knopf = ok && eigener ? "Entfernen" : ok ? "Ändern …" : "Wählen …";
+                z.datei.aus = z.aus;
+                z.hinweis = SharedString(d->hinweis.empty() ? "Dafür brauchst du: " + d->name + "." : d->hinweis);
+            }
             z.offen = offen_.count("x:" + x.id);
             std::vector<Wahl> werte;
             for (auto &w : x.werte) werte.push_back(wahl(w.name, w.wert == wert, z.aus || !wert_verfuegbar(s, w)));
@@ -336,7 +345,7 @@ private:
             const Mod &m = s.mods.at(id);
             ModStand stand;
             std::string status = mod_status(s, id, stand);
-            ModZeile z;
+            ModZeile z{};
             z.name = SharedString(m.name);
             std::string info = m.beschreibung, von = m.autor.empty() ? "" : "Von " + m.autor;
             if (!m.version.empty()) von += (von.empty() ? "Version " : ", Version ") + m.version;
@@ -434,6 +443,10 @@ private:
             else if (x.art == Extra::Pfad && !waehle_pfad(s, x)) return;
             geaendert();
         });
+        app_.on_klick_extra_datei([this](int i) {
+            Spiel &s = spiel();
+            if (waehle_pfad(s, *s.extra(s.extra(extras_[i])->datei))) geaendert();
+        });
         app_.on_klappe_extra([this](int i) { klappe("x:" + extras_[i]); });
         app_.on_waehle_extra_wert([this](int i, int j) {
             const Extra &x = *spiel().extra(extras_[i]);
@@ -485,14 +498,17 @@ private:
     // Fragt nach Datei oder Ordner, ein schon gewählter wird entfernt. false = abgebrochen
     bool waehle_pfad(Spiel &s, const Extra &x) {
         if (s.wahl.extras.count(x.id) && extra_pfad_ok(s, x)) { s.wahl.extras.erase(x.id); return true; }
-        auto p = x.endung.empty() ? system_::ordner_waehlen(x.name, extra_pfad(s, x)) : system_::datei_waehlen(x.name, x.name, x.endung, extra_pfad(s, x).parent_path());
+        std::vector<std::string> endungen;
+        for (auto &a : x.arten) endungen.push_back(a.endung);
+        auto p = endungen.empty() ? system_::ordner_waehlen(x.name, extra_pfad(s, x)) : system_::datei_waehlen(x.name, x.name, endungen, extra_pfad(s, x).parent_path());
         if (!p) return false;
         s.wahl.extras[x.id] = text(*p);
         if (extra_pfad_ok(s, x)) return true;
         s.wahl.extras.erase(x.id);
         std::string namen;
         for (auto &d : x.dateien) namen += (namen.empty() ? "" : " und ") + d.name;
-        melde("Dort fehlt etwas", namen.empty() ? "Die Datei lässt sich nicht lesen." : "In diesem Ordner liegen " + namen + " nicht oder haben die falsche Größe.");
+        if (!x.falsch.empty()) melde("Das passt nicht", x.falsch);
+        else melde("Dort fehlt etwas", namen.empty() ? "Die Datei lässt sich nicht lesen." : "In diesem Ordner liegen " + namen + " nicht oder haben die falsche Größe.");
         return false;
     }
 
@@ -503,7 +519,7 @@ private:
         if (ziel == "cue") {
             if (!s.wahl.cue.empty()) s.wahl.cue.clear();
             else {
-                auto p = system_::datei_waehlen("CUE-Datei der CD", "CUE-Datei", "cue", s.daten);
+                auto p = system_::datei_waehlen("CUE-Datei der CD", "CUE-Datei", {"cue"}, s.daten);
                 if (!p) return;
                 s.wahl.cue = text(*p);
             }

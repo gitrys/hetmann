@@ -126,7 +126,11 @@ static fs::path voll(const std::string &p) {
 static bool lies_extra(const json &j, bool fest, Extra &x) {
     if (!j.is_object()) return false;
     x.id = wort(j, "id"); x.spiel = wort(j, "spiel"); x.name = wort(j, "name"); x.beschreibung = wort(j, "beschreibung");
-    x.schalter = wort(j, "schalter"); x.endung = wort(j, "endung"); x.standardpfad = wort(j, "standardpfad");
+    x.schalter = wort(j, "schalter"); x.standardpfad = wort(j, "standardpfad");
+    if (auto a = j.find("arten"); a != j.end() && a->is_array()) {
+        for (auto &o : *a) if (o.is_object() && !wort(o, "endung").empty()) x.arten.push_back({wort(o, "endung"), wort(o, "enthaelt")});
+    } else if (!wort(j, "endung").empty()) x.arten.push_back({wort(j, "endung"), wort(j, "enthaelt")});
+    x.hinweis = wort(j, "hinweis"); x.falsch = wort(j, "falsch");
     x.nicht_bei_original = haken(j, "nicht_bei_original");
     x.auch_dosbox = haken(j, "auch_dosbox");
     x.aendert_spielverlauf = haken(j, "aendert_spielverlauf");
@@ -156,7 +160,19 @@ static void lies_extras(Spiel &s) {
     if (!datei.empty()) {
         json j = lies_json(datei);
         if (j.is_object()) if (auto e = j.find("extras"); e != j.end() && e->is_array())
-            for (auto &o : *e) { Extra x; if (lies_extra(o, false, x) && x.spiel == s.id) s.extras.push_back(x); }
+            for (auto &o : *e) {
+                Extra x, d;
+                if (!lies_extra(o, false, x) || x.spiel != s.id) continue;
+                if (auto i = o.find("datei"); x.art == Extra::Haken && i != o.end() && i->is_object()) {
+                    json w = *i;
+                    w["id"] = x.datei = x.id + "_datei"; w["spiel"] = x.spiel; w["art"] = "pfad";
+                    if (!lies_extra(w, false, d)) continue;
+                    d.nicht_bei_original = x.nicht_bei_original;
+                    d.gehoert_zu_haken = true;
+                    s.extras.push_back(d);
+                }
+                s.extras.push_back(x);
+            }
     }
     s.extras.insert(s.extras.end(), s.feste_extras.begin(), s.feste_extras.end());
 }
@@ -195,9 +211,35 @@ bool extra_gilt(const Spiel &s, const Extra &x) {
     return s.wahl.art != Browser && (s.wahl.art != DOSBox || x.auch_dosbox);
 }
 
+// Steht der Text irgendwo in der Datei? Gemerkt, bis sie sich ändert.
+static bool datei_enthaelt(const fs::path &p, const std::string &was) {
+    struct Eintrag { fs::file_time_type zeit; bool ja; };
+    static std::map<std::pair<fs::path, std::string>, Eintrag> gemerkt;
+    std::error_code ec;
+    auto zeit = fs::last_write_time(p, ec);
+    auto i = gemerkt.find({p, was});
+    if (i != gemerkt.end() && i->second.zeit == zeit) return i->second.ja;
+    bool ja = lies(p, 64 << 20).find(was) != std::string::npos;
+    gemerkt[{p, was}] = {zeit, ja};
+    return ja;
+}
+
+bool extra_bereit(const Spiel &s, const Extra &x) {
+    if (x.datei.empty()) return true;
+    const Extra *d = s.extra(x.datei);
+    return d && extra_pfad_ok(s, *d);
+}
+
+bool extra_an(const Spiel &s, const Extra &x) { return x.art == Extra::Haken && extra_wert(s, x) == "1" && extra_gilt(s, x) && extra_bereit(s, x); }
+
 bool extra_pfad_ok(const Spiel &s, const Extra &x) {
     fs::path p = extra_pfad(s, x);
-    if (!x.endung.empty()) return ist_datei(p);
+    if (!x.arten.empty()) {
+        if (!ist_datei(p)) return false;
+        const std::string e = gross(text(p.extension()));
+        for (auto &a : x.arten) if (e == "." + gross(a.endung) && (a.enthaelt.empty() || datei_enthaelt(p, a.enthaelt))) return true;
+        return false;
+    }
     if (!ist_ordner(p)) return false;
     for (auto &d : x.dateien) {
         fs::path f = finde(p, d.name);

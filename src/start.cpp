@@ -76,7 +76,7 @@ static fs::path speicherordner(const Spiel &s) {
 static bool sichere_spielstaende(const Spiel &s, const fs::path &speicher, std::set<std::string> &gesichert) {
     for (auto &id : mods_reihenfolge(s)) if (mod_aendert_verlauf(s, s.mods.at(id)) && !s.wahl.gesichert.count(id)) gesichert.insert(id);
     for (const Extra &x : s.extras)
-        if (x.aendert_spielverlauf && extra_gilt(s, x) && extra_wert(s, x) == "1" && !s.wahl.gesichert.count("extra:" + x.id)) gesichert.insert("extra:" + x.id);
+        if (x.aendert_spielverlauf && extra_an(s, x) && !s.wahl.gesichert.count("extra:" + x.id)) gesichert.insert("extra:" + x.id);
     if (gesichert.empty()) return true;
     char zeit[32];
     time_t t = time(nullptr);
@@ -124,6 +124,12 @@ static Startergebnis starte_nativ(const Spiel &s) {
         {"PROBENLOG", w.probenlog && w.stufe != Original ? "1" : "0"}};
     for (const Extra &x : s.extras) {
         if (!x.fest && !extra_gilt(s, x)) continue;     // MiauKuhs EXEs bekommen nichts von unseren Extras zu sehen
+        if (x.gehoert_zu_haken) continue;               // kommt mit seinem Haken
+        if (!x.datei.empty()) {
+            if (!extra_an(s, x)) continue;
+            const Extra &d = *s.extra(x.datei);
+            a.umgebung[d.schalter] = text(extra_pfad(s, d));
+        }
         std::string v = extra_wert(s, x);
         if (x.art == Extra::Pfad && !v.empty()) v = text(extra_pfad(s, x));
         a.umgebung[x.schalter] = v;

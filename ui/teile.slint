@@ -267,12 +267,12 @@ export component KlangListe {
 export component ExtrasListe {
     VerticalLayout {
         for e[i] in App.extras: VerticalLayout {
-            property <color> farbe: Stil.farbe-von(e.an || !e.haken, e.aus);
+            property <color> farbe: Stil.farbe-von(e.an || !e.haken, e.aus || e.datei-fehlt);
             HorizontalLayout {
                 height: Stil.zeile;
                 if e.haken: Klick {
                     width: Stil.einzug;
-                    aktiv: !e.aus; name: e.name; accessible-role: checkbox; schalter: true; an: e.an;
+                    aktiv: !e.aus && !e.datei-fehlt; name: e.name; accessible-role: checkbox; schalter: true; an: e.an;
                     geklickt => { App.klick-extra(i); }
                     Marke { x: 0px; an: e.an; aus: e.aus; farbe: farbe; }
                 }
@@ -289,6 +289,11 @@ export component ExtrasListe {
             if e.offen: VerticalLayout {
                 padding-left: e.haken ? Stil.einzug : 0px; padding-bottom: 10px;
                 Info { text: e.info; }
+                if e.hat-datei: VerticalLayout {
+                    padding-top: 6px;
+                    Info { text: e.hinweis; color: e.datei-fehlt && !e.aus ? Stil.tinte : Stil.matt; }
+                    PfadZeile { wert: e.datei.wert; knopf: e.datei.knopf; aus: e.datei.aus; geklickt => { App.klick-extra-datei(i); } }
+                }
             }
             if e.auswahl: HorizontalLayout {
                 height: 34px; spacing: 16px; alignment: start;

@@ -29,7 +29,7 @@ DOSBox und Browser sind noch nicht getestet, „Remaster“ ist nur ein Platzhal
 - Grundversion (Original, Wichtige Fixes, Alle Fixes), Fenster, Skalierung, Intro und Probenlog
 - Klang für Teil 1: AdLib, Windows, CD, SoundFont und Roland MT-32. Was noch Dateien braucht, ist grau, die Dateien wählt man direkt darunter aus
 - Startart Custom für Teil 1: eine eigene Fassung des Ports mit Extras, Mods, SoundFont und MT-32. Nativ startet immer die unveränderten Programme von MiauKuh
-- Extras aus der `extras.json`, die neben der Custom-Fassung liegt. Neue Extras brauchen keinen neuen Starter
+- Extras aus der `extras.json`, die neben der Custom-Fassung liegt. Neue Extras brauchen keinen neuen Starter. Braucht ein Extra eine eigene Datei, sagt es das selbst und lässt sie auswählen
 - Mods aus dem Ordner `mods` mit Reihenfolge und Hinweis auf Konflikte. Die obere Mod gewinnt.
   Mods, die den Spielverlauf ändern, sind gekennzeichnet, und vor dem ersten Start damit sichert er die Spielstände nach `Spielstand_Sicherungen`
 - Die Oberfläche wächst mit dem Fenster oder hat eine feste Größe (Zahnrad oder Strg mit Plus, Minus und 0)

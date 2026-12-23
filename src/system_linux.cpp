@@ -100,8 +100,10 @@ bool oeffnen(const std::string &ziel) {
 std::optional<fs::path> ordner_waehlen(const std::string &titel, const fs::path &beginn) {
     return frage({"zenity", "--file-selection", "--directory", "--title=" + titel, "--filename=" + text(beginn) + "/"});
 }
-std::optional<fs::path> datei_waehlen(const std::string &titel, const std::string &art, const std::string &endung, const fs::path &beginn) {
-    return frage({"zenity", "--file-selection", "--title=" + titel, "--file-filter=" + art + " | *." + endung, "--filename=" + text(beginn) + "/"});
+std::optional<fs::path> datei_waehlen(const std::string &titel, const std::string &art, const std::vector<std::string> &endungen, const fs::path &beginn) {
+    std::string filter = art + " |";
+    for (auto &e : endungen) filter += " *." + e;
+    return frage({"zenity", "--file-selection", "--title=" + titel, "--file-filter=" + filter, "--filename=" + text(beginn) + "/"});
 }
 
 std::vector<fs::path> gog_ordner() { return {pfad(umgebung("HOME")) / "GOG Games"}; }

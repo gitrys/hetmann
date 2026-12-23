@@ -3,7 +3,7 @@
 export struct Wahl { text: string, kurz: string, an: bool, aus: bool, grau: bool }
 export struct Weg { name: string, wert: string, knopf: string, aus: bool }
 export struct Klang { name: string, kurz: string, an: bool, aus: bool, bereit: bool, fehlt: string, hat-wege: bool, offen: bool, hinweis: string, wege: [Weg] }
-export struct ExtraZeile { name: string, info: string, haken: bool, auswahl: bool, pfad: bool, an: bool, aus: bool, offen: bool, werte: [Wahl], wert: string, knopf: string }
+export struct ExtraZeile { name: string, info: string, haken: bool, auswahl: bool, pfad: bool, an: bool, aus: bool, offen: bool, werte: [Wahl], wert: string, knopf: string, hat-datei: bool, datei-fehlt: bool, datei: Weg, hinweis: string }
 export struct ModZeile { name: string, info: string, konflikte: string, status: string, hat-status: bool, warnung: bool, verlauf: bool, an: bool, aus: bool, offen: bool, erste: bool, letzte: bool }
 export struct SpielZeile { name: string, kurz: string, roemisch: string, zeile: string, bereit: bool, ordner: string }
 
@@ -78,6 +78,7 @@ export global App {
     callback klick-weg(int, int);
     callback setze-lautstaerke(int);
     callback klick-extra(int);
+    callback klick-extra-datei(int);
     callback klappe-extra(int);
     callback waehle-extra-wert(int, int);
     callback klappe-alle-extras();

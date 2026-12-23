@@ -10,14 +10,23 @@ enum Startart { Nativ, Custom, DOSBox, Browser, Remaster };   // Nativ = MiauKuh
  * "schalter", das Spiel fragt sie ab. Ein neues Extra braucht hier also keinen neuen Code. Arten:
  *   haken    Wert 1 oder 0
  *   auswahl  einer der "werte", der erste ist der Standard. "braucht" nennt die id eines Pfad-Extras
- *   pfad     Ordner mit allen "dateien" oder, mit "endung", eine einzelne Datei
+ *   pfad     Ordner mit allen "dateien" oder, mit "endung", eine einzelne Datei. "enthaelt" nennt einen Text,
+ *            der darin stehen muss, "falsch" die Meldung, wenn das nicht stimmt. Sind mehrere Sorten erlaubt,
+ *            stehen sie stattdessen als "arten": [{"endung": "dat", "enthaelt": "..."}, ...]
+ * Ein haken kann mit "datei" etwas verlangen, das der Spieler selbst mitbringt: ein Objekt mit denselben Feldern wie
+ * ein pfad-Extra und einem "hinweis", was gesucht ist. Bis es passt, bleibt der Haken grau, danach bekommt das Spiel beide Schalter.
  * Einträge unter "extras" in spiele.json gehören fest zum Spiel und dürfen auch andere Schalter setzen. */
 struct Extra {
     enum Art { Haken, Auswahl, Pfad } art = Haken;
     struct Wert { std::string wert, name, braucht; };
     struct Datei { std::string name; long groesse = 0; };   // 0 = beliebig
-    std::string id, spiel, name, beschreibung, schalter, endung, standardpfad;
+    std::string id, spiel, name, beschreibung, schalter, standardpfad;
     std::string standard;                                   // Wert ohne eigene Wahl
+    struct Sorte { std::string endung, enthaelt; };
+    std::vector<Sorte> arten;                                // erlaubte Dateien, leer: ein Ordner
+    std::string hinweis, falsch;
+    std::string datei;                                      // id des Pfads, den dieser Haken braucht
+    bool gehoert_zu_haken = false;                          // so ein Pfad, steht nicht selbst in der Liste
     std::vector<Wert> werte;
     std::vector<Datei> dateien;
     bool nicht_bei_original = false;
@@ -132,6 +141,8 @@ std::string extra_wert(const Spiel &s, const Extra &x);
 void setze_extra(Spiel &s, const Extra &x, const std::string &wert);
 bool extra_pfad_ok(const Spiel &s, const Extra &x);
 bool extra_gilt(const Spiel &s, const Extra &x);            // bei dieser Startart, Stufe und EXE
+bool extra_bereit(const Spiel &s, const Extra &x);          // braucht keine Datei oder hat die passende
+bool extra_an(const Spiel &s, const Extra &x);              // Haken gesetzt und wirksam
 fs::path extra_pfad(const Spiel &s, const Extra &x);        // gewählt oder Standard
 bool wert_verfuegbar(const Spiel &s, const Extra::Wert &w);
 

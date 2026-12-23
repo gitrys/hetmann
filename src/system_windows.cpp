@@ -72,7 +72,7 @@ private:
     HANDLE h;
 };
 
-std::optional<fs::path> dialog(const std::string &titel, const fs::path &beginn, bool ordner, const std::string &art, const std::string &endung) {
+std::optional<fs::path> dialog(const std::string &titel, const fs::path &beginn, bool ordner, const std::string &art, const std::vector<std::string> &endungen) {
     std::optional<fs::path> ergebnis;
     HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     IFileOpenDialog *d = nullptr;
@@ -81,7 +81,8 @@ std::optional<fs::path> dialog(const std::string &titel, const fs::path &beginn,
         d->GetOptions(&o);
         d->SetOptions(o | FOS_FORCEFILESYSTEM | FOS_NOCHANGEDIR | (ordner ? FOS_PICKFOLDERS : FOS_FILEMUSTEXIST));
         d->SetTitle(breit(titel).c_str());
-        std::wstring wart = breit(art), wmuster = breit("*." + endung);
+        std::wstring wart = breit(art), wmuster;
+        for (auto &e : endungen) wmuster += (wmuster.empty() ? L"*." : L";*.") + breit(e);
         if (!ordner) {
             COMDLG_FILTERSPEC f{wart.c_str(), wmuster.c_str()};
             d->SetFileTypes(1, &f);
@@ -154,9 +155,9 @@ bool oeffnen(const std::string &ziel) {
     return (INT_PTR)ShellExecuteW(nullptr, L"open", breit(ziel).c_str(), nullptr, nullptr, SW_SHOWNORMAL) > 32;
 }
 
-std::optional<fs::path> ordner_waehlen(const std::string &titel, const fs::path &beginn) { return dialog(titel, beginn, true, "", ""); }
-std::optional<fs::path> datei_waehlen(const std::string &titel, const std::string &art, const std::string &endung, const fs::path &beginn) {
-    return dialog(titel, beginn, false, art, endung);
+std::optional<fs::path> ordner_waehlen(const std::string &titel, const fs::path &beginn) { return dialog(titel, beginn, true, "", {}); }
+std::optional<fs::path> datei_waehlen(const std::string &titel, const std::string &art, const std::vector<std::string> &endungen, const fs::path &beginn) {
+    return dialog(titel, beginn, false, art, endungen);
 }
 
 std::vector<fs::path> gog_ordner() {

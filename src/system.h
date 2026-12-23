@@ -40,7 +40,7 @@ std::unique_ptr<Prozess> starten(const Auftrag &a);
 bool oeffnen(const std::string &adresse_oder_ordner);
 
 std::optional<fs::path> ordner_waehlen(const std::string &titel, const fs::path &beginn);
-std::optional<fs::path> datei_waehlen(const std::string &titel, const std::string &art, const std::string &endung, const fs::path &beginn);
+std::optional<fs::path> datei_waehlen(const std::string &titel, const std::string &art, const std::vector<std::string> &endungen, const fs::path &beginn);
 
 std::vector<fs::path> gog_ordner(); // Spiele, die GOG installiert hat
 bool ist_programmordner(const fs::path &p);     // "Program Files"
