@@ -1,0 +1,134 @@
+import { App, Seite, Wahl } from "app.slint";
+import { Stil } from "stil.slint";
+import { T, Info, Klick, Pfeil, Verweis, Spalte, Bild, KlangListe, ExtrasListe, ModsListe, Lautstaerke, Startarten, Spielknopf, Hauptknopf, Starthinweis, Radknopf } from "teile.slint";
+
+component Zeile {
+    in property <int> nr;
+    in property <string> name;
+    in property <string> wert;
+    in property <bool> aus;
+    in property <bool> weiter;      // führt auf eine eigene Seite
+    in property <bool> direkt;      // schaltet sofort um
+    out property <bool> offen: !weiter && !direkt && !aus && App.zeile == nr;
+    callback geklickt();
+    VerticalLayout {
+        Klick {
+            height: 50px;
+            aktiv: !root.aus || root.weiter;
+            name: root.name + ", " + root.wert;
+            geklickt => {
+                if (root.weiter || root.direkt) { root.geklickt(); }
+                else { App.zeile = root.offen ? -1 : root.nr; }
+            }
+            HorizontalLayout {
+                spacing: 12px;
+                T { text: root.name; color: Stil.matt; horizontal-stretch: 1; }
+                T { text: root.wert; color: root.aus ? Stil.aus : Stil.tinte; }
+                VerticalLayout {
+                    width: 14px; alignment: center;
+                    if !root.direkt: Pfeil { drehung: root.weiter ? -90deg : root.offen ? 180deg : 0deg; }
+                }
+            }
+        }
+        // @children geht nicht unter "if", deshalb zugeklappt auf Höhe 0
+        Rectangle {
+            visible: root.offen;
+            clip: true;
+            height: root.offen ? inhalt.preferred-height : 0px;
+            inhalt := VerticalLayout { y: 0px; height: self.preferred-height; padding-left: 16px; padding-bottom: 12px; @children }
+        }
+        Rectangle { height: 1px; background: Stil.linie; }
+    }
+}
+
+component Punkt inherits Klick {
+    in property <Wahl> w;
+    height: 36px;
+    aktiv: !w.aus; name: w.text; accessible-role: radio-button; schalter: true; an: w.an;
+    HorizontalLayout {
+        spacing: 12px;
+        VerticalLayout { alignment: center; Rectangle { width: 9px; height: 9px; border-width: 1px; border-color: Stil.akzent; background: w.an ? Stil.akzent : transparent; } }
+        T { text: w.text; color: w.aus ? Stil.aus : w.an || root.drauf ? Stil.tinte : Stil.matt; horizontal-stretch: 1; }
+    }
+}
+
+export component Gemaelde {
+    HorizontalLayout {
+        Rectangle {
+            horizontal-stretch: 1;
+            clip: true;
+            Bild { width: 100%; height: 100%; quelle: Stil.bilder[App.spiel]; px: App.spiel == 0 ? 0.3 : 0.5; }
+            Rectangle { y: 0px; height: 170px; background: @linear-gradient(180deg, #0a0a0bb8, #0a0a0b00); }
+            Rectangle { y: parent.height - self.height; height: 360px; background: @linear-gradient(0deg, #0a0a0be0, #0a0a0b00); }
+            HorizontalLayout {
+                x: 48px; y: 36px; height: 44px; spacing: 34px; alignment: start;
+                for s[i] in App.spiele: kl := Klick {
+                    name: s.kurz; an: i == App.spiel; accessible-role: radio-button; schalter: true;
+                    geklickt => { App.zu-spiel(i); }
+                    VerticalLayout {
+                        T { text: s.kurz; font-size: 19px; vertical-stretch: 1; color: i == App.spiel || kl.drauf ? Stil.tinte : #d3d0c9; }
+                        Rectangle { height: 1px; background: i == App.spiel ? Stil.tinte : transparent; }
+                    }
+                }
+            }
+            VerticalLayout {
+                x: 48px; y: parent.height - self.height - 44px; width: parent.width - 80px; height: self.preferred-height; spacing: 4px;
+                T { text: App.spiele[App.spiel].zeile; font-size: 19px; color: #dcd8ce; }
+                T { text: App.spiele[App.spiel].name; font-size: 62px; font-weight: 500; wrap: word-wrap; }
+            }
+        }
+        Rectangle {
+            width: 460px;
+            background: Stil.grund;
+            VerticalLayout {
+                padding: 40px; padding-top: 32px; padding-bottom: 26px;
+                HorizontalLayout { T { text: "Einstellungen"; font-size: 26px; font-weight: 500; horizontal-stretch: 1; } Radknopf { } }
+                Rectangle { height: 8px; }
+                if !App.spiele[App.spiel].bereit: VerticalLayout {
+                    alignment: start; spacing: 20px; padding-top: 16px; vertical-stretch: 1;
+                    Info { text: App.fehlt-text; font-size: Stil.text; }
+                    Hauptknopf { text: "Ordner wählen …"; groesse: 20px; geklickt => { App.waehle-ordner(App.spiel); } }
+                }
+                if App.spiele[App.spiel].bereit && App.seite != Seite.keine: VerticalLayout {
+                    vertical-stretch: 1;
+                    HorizontalLayout {
+                        height: 50px; spacing: 18px;
+                        Klick {
+                            name: "Zurück"; geklickt => { App.seite = Seite.keine; }
+                            HorizontalLayout {
+                                spacing: 8px;
+                                VerticalLayout { alignment: center; Pfeil { drehung: 90deg; farbe: Stil.akzent; } }
+                                T { text: "Zurück"; color: Stil.akzent; }
+                            }
+                        }
+                        T { text: App.seite == Seite.musik ? "Musik" : App.seite == Seite.extras ? "Extras" : "Mods"; font-size: 21px; font-weight: 500; horizontal-stretch: 1; }
+                        if App.seite == Seite.extras && App.extras.length > 0: Verweis { text: App.extras-alle-offen ? "Alle zuklappen" : "Alle aufklappen"; geklickt => { App.klappe-alle-extras(); } }
+                        if App.seite == Seite.mods: Verweis { text: "Ordner öffnen"; geklickt => { App.oeffne-mods-ordner(); } }
+                    }
+                    Rectangle { height: 1px; background: Stil.linie; }
+                    Rectangle { height: 8px; }
+                    if App.seite == Seite.musik: Spalte { KlangListe { } }
+                    if App.seite == Seite.extras: Spalte { ExtrasListe { } }
+                    if App.seite == Seite.mods: Spalte { ModsListe { } }
+                }
+                if App.spiele[App.spiel].bereit && App.seite == Seite.keine: Spalte {
+                    Zeile { nr: 0; name: "Grundversion"; wert: App.gewaehlt(App.stufen); for w[i] in App.stufen: Punkt { w: w; geklickt => { App.waehle-stufe(i); } } }
+                    Zeile { nr: 1; name: "Fenster"; wert: App.gewaehlt(App.fenster); aus: App.fenster[0].aus; for w[i] in App.fenster: Punkt { w: w; geklickt => { App.waehle-fenster(i); } } }
+                    Zeile { nr: 2; name: "Skalierung"; wert: App.gewaehlt(App.skalierung); aus: App.skalierung[0].aus; for w[i] in App.skalierung: Punkt { w: w; geklickt => { App.waehle-skalierung(i); } } }
+                    if App.hat-klang: Zeile { name: "Musik"; weiter: true; wert: App.musik-name(); aus: App.klaenge[0].aus; geklickt => { App.seite = Seite.musik; } }
+                    if App.hat-lautstaerke: Zeile { nr: 4; name: "Soundeffekte"; wert: App.lautstaerke + " %"; aus: App.lautstaerke-aus; Lautstaerke { } }
+                    Zeile { name: "Intro"; direkt: true; wert: App.intro.an ? "Abspielen" : "Überspringen"; aus: App.intro.aus; geklickt => { App.klick-intro(); } }
+                    Zeile { name: "Probenlog"; direkt: true; wert: App.probenlog.an ? "Anzeigen" : "Aus"; aus: App.probenlog.aus; geklickt => { App.klick-probenlog(); } }
+                    if App.extras.length > 0: Zeile { name: "Extras"; weiter: true; wert: App.extras-an + " von " + App.extras-haken + " an"; geklickt => { App.seite = Seite.extras; } }
+                    if App.hat-mods: Zeile { name: "Mods"; weiter: true; wert: App.mods-an + " von " + App.mods.length + " an"; aus: App.mods-aus; geklickt => { App.seite = Seite.mods; } }
+                }
+                if App.spiele[App.spiel].bereit: VerticalLayout {
+                    padding-top: 18px; spacing: 12px;
+                    Spielknopf { min-height: 62px; }
+                    Startarten { min-height: 48px; }
+                    Starthinweis { height: 52px; wrap: word-wrap; }
+                }
+            }
+        }
+    }
+}

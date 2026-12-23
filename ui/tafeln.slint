@@ -1,0 +1,132 @@
+import { App, Wahl } from "app.slint";
+import { Stil } from "stil.slint";
+import { T, Info, Klick, FettText, Marke, Verweis, Spalte, Bild, GruppeVersion, GruppeBild, GruppeKlang, GruppeStart, GruppeExtras, GruppeMods, Startarten, Spielknopf, Hauptknopf, Starthinweis, Radknopf } from "teile.slint";
+
+component Schnell inherits HorizontalLayout {
+    in property <string> name;
+    height: 48px;
+    alignment: start;
+    spacing: 20px;
+    VerticalLayout { padding-bottom: 8px; T { width: 92px; text: root.name; color: Stil.matt; vertical-stretch: 1; } }
+    @children
+}
+
+component Kurz inherits Klick {
+    in property <Wahl> w;
+    in property <bool> kasten;
+    property <color> farbe: w.aus || w.grau ? Stil.aus : w.an || root.drauf ? Stil.tinte : Stil.matt;
+    aktiv: !w.aus; name: w.text; an: w.an; accessible-role: checkbox; schalter: true;
+    VerticalLayout {
+        HorizontalLayout {
+            vertical-stretch: 1; spacing: 9px; padding-left: 2px; padding-right: 2px;
+            if root.kasten: VerticalLayout { alignment: center; Marke { an: w.an; aus: w.aus; farbe: root.farbe; } }
+            VerticalLayout { alignment: center; FettText { text: w.kurz; fett: w.an; farbe: root.farbe; } }
+        }
+        Rectangle { height: 2px; background: w.an && !root.kasten ? (w.aus ? Stil.aus : Stil.tinte) : transparent; }
+        Rectangle { height: 6px; }
+    }
+}
+
+export component Tafeln {
+    property <bool> voll: App.alles && App.spiele[App.spiel].bereit;
+    property <length> luecke: voll ? 0px : 3px;
+    property <length> eins: (root.width - 2 * luecke) / 4.36;
+    property <length> gross: voll ? root.width : root.width - 2 * luecke - 2 * eins;
+    property <length> schmal: voll ? 0px : eins;
+
+    for s[i] in App.spiele: tafel := Rectangle {
+        property <bool> an: i == App.spiel;
+        x: i * (root.schmal + root.luecke) + (i > App.spiel ? root.gross - root.schmal : 0px);
+        width: an ? root.gross : root.schmal;
+        animate x, width { duration: 250ms; easing: ease-out; }
+        clip: true;
+        background: Stil.grund;
+
+        foto := Bild {
+            x: 0px; y: 0px; width: parent.width; height: parent.an ? (root.voll ? 240px : parent.height * 58%) : parent.height;
+            quelle: Stil.bilder[i];
+            px: i == 0 ? 0.35 : i == 1 ? 0.38 : 0.78; py: i == 0 ? 0.4 : 0.5;
+        }
+        Rectangle {
+            y: foto.height - self.height + 1px; height: foto.height * (tafel.an ? 65% : 40%);
+            background: @linear-gradient(0deg, Stil.grund, Stil.grund.with-alpha(0%));
+        }
+
+        if !tafel.an && !root.voll: kl := Klick {
+            width: 100%; height: 100%;
+            name: s.kurz + ", " + s.zeile;
+            geklickt => { App.zu-spiel(i); }
+            Rectangle { background: kl.drauf ? #ffffff10 : transparent; }
+            VerticalLayout {
+                x: 28px; width: root.eins - 44px; y: parent.height - self.height - 34px; height: self.preferred-height; spacing: 8px;
+                T { text: s.kurz; font-family: Stil.titel; font-size: 30px; wrap: word-wrap; }
+                T { text: s.zeile; color: #cfd1d2; wrap: word-wrap; }
+            }
+        }
+
+        if tafel.an && !root.voll: VerticalLayout {
+            x: 40px; width: max(590px, root.gross - 80px); y: parent.height - self.height - 24px; height: self.preferred-height;
+            T { text: s.name; font-family: Stil.titel; font-size: 52px; }
+            T { text: s.zeile; color: #cfd1d2; }
+            Rectangle { height: 16px; }
+            if !s.bereit: VerticalLayout {
+                spacing: 20px; padding-bottom: 16px;
+                Info { text: App.fehlt-text; font-size: Stil.text; }
+                HorizontalLayout { alignment: start; Hauptknopf { text: "Ordner wählen …"; geklickt => { App.waehle-ordner(App.spiel); } } }
+            }
+            if s.bereit: VerticalLayout {
+                Schnell { name: "Version"; for w[j] in App.stufen: Kurz { w: w; geklickt => { App.waehle-stufe(j); } } }
+                if App.hat-klang: Schnell {
+                    name: "Musik";
+                    for k[j] in App.klaenge: Kurz {
+                        w: { text: k.name, kurz: k.kurz, an: k.an, aus: k.aus, grau: !k.bereit };
+                        // Fehlt noch eine Datei, führt der Klick dorthin, wo man sie auswählt
+                        geklickt => { if (k.bereit) { App.waehle-klang(j); } else { App.alles = true; if (!k.offen) { App.klappe-klang(j); } } }
+                    }
+                }
+                Schnell { name: "Bild"; for w[j] in App.fenster: Kurz { w: w; geklickt => { App.waehle-fenster(j); } } }
+                Schnell {
+                    name: "Beim Start";
+                    Kurz { kasten: true; w: App.intro; geklickt => { App.klick-intro(); } }
+                    Kurz { kasten: true; w: App.probenlog; geklickt => { App.klick-probenlog(); } }
+                }
+                HorizontalLayout {
+                    height: 48px; alignment: start; spacing: 14px;
+                    Verweis { text: "Alle Einstellungen"; groesse: Stil.text; geklickt => { App.alles = true; } }
+                    if App.hat-klang: T { color: Stil.matt; text: App.extras-an + (App.extras-an == 1 ? " Extra" : " Extras") + (App.mods.length > 0 ? " und " + App.mods-an + (App.mods-an == 1 ? " Mod" : " Mods") : "") + " an"; }
+                }
+                HorizontalLayout { padding-top: 12px; spacing: 12px; Startarten { feld: 88px; horizontal-stretch: 0; } Spielknopf { horizontal-stretch: 1; } }
+                Rectangle { height: 10px; }
+                Starthinweis { height: 24px; }
+            }
+        }
+
+        if tafel.an && root.voll: VerticalLayout {
+            x: 0px; width: root.width; y: 0px; height: parent.height;
+            padding: 48px; padding-top: 88px; padding-bottom: 22px;
+            HorizontalLayout {
+                alignment: start; spacing: 28px;
+                T { text: s.name; font-family: Stil.titel; font-size: 44px; }
+                Verweis { text: "Weniger anzeigen"; groesse: Stil.text; geklickt => { App.alles = false; } }
+            }
+            Rectangle { height: 22px; }
+            HorizontalLayout {
+                vertical-stretch: 1; spacing: 36px;
+                Spalte { GruppeVersion { } if App.hat-klang: GruppeBild { } if App.hat-klang: GruppeStart { } }
+                if App.hat-klang: Spalte { GruppeKlang { } if App.hat-mods: GruppeMods { } }
+                if App.hat-klang: Spalte { GruppeExtras { } }
+                if !App.hat-klang: Spalte { GruppeBild { } }
+                if !App.hat-klang: Spalte { GruppeStart { } }
+            }
+            HorizontalLayout { padding-top: 14px; alignment: start; spacing: 12px; Startarten { feld: 98px; } Spielknopf { width: 420px; } }
+            Rectangle { height: 10px; }
+            Starthinweis { height: 24px; }
+        }
+    }
+
+    Rectangle {
+        x: parent.width - self.width - 24px; y: 24px; width: rad.preferred-width + 32px; height: 44px;
+        background: #08090ac8;
+        rad := Radknopf { x: 16px; width: self.preferred-width; }
+    }
+}

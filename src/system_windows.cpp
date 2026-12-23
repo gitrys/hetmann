@@ -1,0 +1,202 @@
+#include "system.h"
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+#include <shellapi.h>
+#include <shlobj.h>
+#include <shobjidl.h>
+
+namespace {
+
+std::wstring breit(const std::string &s) {
+    int n = MultiByteToWideChar(CP_UTF8, 0, s.data(), (int)s.size(), nullptr, 0);
+    std::wstring w(n, L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, s.data(), (int)s.size(), w.data(), n);
+    return w;
+}
+
+std::string schmal(const std::wstring &w, UINT tabelle = CP_UTF8) {
+    int n = WideCharToMultiByte(tabelle, 0, w.data(), (int)w.size(), nullptr, 0, nullptr, nullptr);
+    std::string s(n, '\0');
+    WideCharToMultiByte(tabelle, 0, w.data(), (int)w.size(), s.data(), n, nullptr, nullptr);
+    return s;
+}
+
+// Regeln von CommandLineToArgvW: Rückstriche zählen nur vor einem Anführungszeichen
+std::wstring in_anfuehrung(const std::wstring &a) {
+    if (!a.empty() && a.find_first_of(L" \t\"") == std::wstring::npos) return a;
+    std::wstring r = L"\"";
+    size_t striche = 0;
+    for (wchar_t c : a) {
+        if (c == L'\\') { ++striche; continue; }
+        r.append(c == L'"' ? striche * 2 + 1 : striche, L'\\');
+        striche = 0;
+        r += c;
+    }
+    r.append(striche * 2, L'\\');
+    return r + L"\"";
+}
+
+struct Gleich {
+    bool operator()(const std::wstring &a, const std::wstring &b) const { return _wcsicmp(a.c_str(), b.c_str()) < 0; }
+};
+
+std::wstring umgebungsblock(const system_::Umgebung &dazu) {
+    std::map<std::wstring, std::wstring, Gleich> alle;
+    if (wchar_t *block = GetEnvironmentStringsW()) {
+        for (wchar_t *p = block; *p; p += wcslen(p) + 1) {
+            std::wstring z = p;
+            size_t gleich = z.find(L'=', 1);    // Einträge wie "=C:=C:\" fangen mit = an
+            if (gleich != std::wstring::npos) alle[z.substr(0, gleich)] = z.substr(gleich + 1);
+        }
+        FreeEnvironmentStringsW(block);
+    }
+    for (auto &[k, v] : dazu) alle[breit(k)] = breit(v);
+    std::wstring r;
+    for (auto &[k, v] : alle) { r += k + L"=" + v; r += L'\0'; }
+    r += L'\0';
+    return r;
+}
+
+class WinProzess : public system_::Prozess {
+public:
+    explicit WinProzess(HANDLE h) : h(h) {}
+    ~WinProzess() override { CloseHandle(h); }
+    std::optional<int> beendet(int warte_ms) override {
+        if (WaitForSingleObject(h, warte_ms) != WAIT_OBJECT_0) return {};
+        DWORD code = 0;
+        GetExitCodeProcess(h, &code);
+        return (int)code;
+    }
+private:
+    HANDLE h;
+};
+
+std::optional<fs::path> dialog(const std::string &titel, const fs::path &beginn, bool ordner, const std::string &art, const std::string &endung) {
+    std::optional<fs::path> ergebnis;
+    HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    IFileOpenDialog *d = nullptr;
+    if (SUCCEEDED(CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&d)))) {
+        FILEOPENDIALOGOPTIONS o = 0;
+        d->GetOptions(&o);
+        d->SetOptions(o | FOS_FORCEFILESYSTEM | FOS_NOCHANGEDIR | (ordner ? FOS_PICKFOLDERS : FOS_FILEMUSTEXIST));
+        d->SetTitle(breit(titel).c_str());
+        std::wstring wart = breit(art), wmuster = breit("*." + endung);
+        if (!ordner) {
+            COMDLG_FILTERSPEC f{wart.c_str(), wmuster.c_str()};
+            d->SetFileTypes(1, &f);
+        }
+        std::error_code ec;
+        fs::path start = fs::is_directory(beginn, ec) ? beginn : beginn.parent_path();
+        IShellItem *si = nullptr;
+        if (!start.empty() && SUCCEEDED(SHCreateItemFromParsingName(start.c_str(), nullptr, IID_PPV_ARGS(&si)))) {
+            d->SetFolder(si);
+            si->Release();
+        }
+        if (SUCCEEDED(d->Show(GetActiveWindow())) && SUCCEEDED(d->GetResult(&si))) {
+            PWSTR p = nullptr;
+            if (SUCCEEDED(si->GetDisplayName(SIGDN_FILESYSPATH, &p))) {
+                ergebnis = fs::path(p);
+                CoTaskMemFree(p);
+            }
+            si->Release();
+        }
+        d->Release();
+    }
+    if (SUCCEEDED(com)) CoUninitialize();
+    return ergebnis;
+}
+
+}
+
+namespace system_ {
+
+fs::path programmordner() {
+    std::wstring w(32768, L'\0');
+    w.resize(GetModuleFileNameW(nullptr, w.data(), (DWORD)w.size()));
+    return fs::path(w).parent_path();
+}
+
+fs::path einstellungsordner() {
+    PWSTR p = nullptr;
+    fs::path r = programmordner();
+    if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_LocalAppData, 0, nullptr, &p))) r = fs::path(p) / STARTER_NAME;
+    CoTaskMemFree(p);
+    return r;
+}
+
+std::string umgebung(const char *name) {
+    const wchar_t *v = _wgetenv(breit(name).c_str());
+    return v ? schmal(v) : "";
+}
+
+std::unique_ptr<Prozess> starten(const Auftrag &a) {
+    std::wstring zeile = in_anfuehrung(a.programm.wstring());
+    for (auto &x : a.argumente) zeile += L" " + in_anfuehrung(breit(x));
+    std::wstring block = umgebungsblock(a.umgebung);
+    STARTUPINFOW si{};
+    si.cb = sizeof(si);
+    DWORD schalter = CREATE_UNICODE_ENVIRONMENT;
+    if (a.fenster == Auftrag::Unsichtbar) schalter |= CREATE_NO_WINDOW;
+    if (a.fenster == Auftrag::EigeneKonsole) {
+        schalter |= CREATE_NEW_CONSOLE;
+        si.dwFlags = STARTF_USESHOWWINDOW;
+        si.wShowWindow = SW_SHOWNOACTIVATE;
+    }
+    PROCESS_INFORMATION pi{};
+    if (!CreateProcessW(nullptr, zeile.data(), nullptr, nullptr, FALSE, schalter, block.data(),
+                        a.arbeitsordner.empty() ? nullptr : a.arbeitsordner.c_str(), &si, &pi)) return nullptr;
+    CloseHandle(pi.hThread);
+    return std::make_unique<WinProzess>(pi.hProcess);
+}
+
+bool oeffnen(const std::string &ziel) {
+    return (INT_PTR)ShellExecuteW(nullptr, L"open", breit(ziel).c_str(), nullptr, nullptr, SW_SHOWNORMAL) > 32;
+}
+
+std::optional<fs::path> ordner_waehlen(const std::string &titel, const fs::path &beginn) { return dialog(titel, beginn, true, "", ""); }
+std::optional<fs::path> datei_waehlen(const std::string &titel, const std::string &art, const std::string &endung, const fs::path &beginn) {
+    return dialog(titel, beginn, false, art, endung);
+}
+
+std::vector<fs::path> gog_ordner() {
+    std::vector<fs::path> r;
+    HKEY spiele;
+    if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, L"SOFTWARE\\GOG.com\\Games", 0, KEY_READ | KEY_WOW64_32KEY, &spiele) != ERROR_SUCCESS) return r;
+    wchar_t name[256];
+    for (DWORD i = 0;; ++i) {
+        DWORD n = 256;
+        if (RegEnumKeyExW(spiele, i, name, &n, nullptr, nullptr, nullptr, nullptr) != ERROR_SUCCESS) break;
+        wchar_t wert[1024];
+        DWORD groesse = sizeof(wert);
+        if (RegGetValueW(spiele, name, L"path", RRF_RT_REG_SZ, nullptr, wert, &groesse) == ERROR_SUCCESS) r.emplace_back(wert);
+    }
+    RegCloseKey(spiele);
+    return r;
+}
+
+bool ist_programmordner(const fs::path &p) {
+    for (REFKNOWNFOLDERID id : {FOLDERID_ProgramFiles, FOLDERID_ProgramFilesX86}) {
+        PWSTR w = nullptr;
+        bool drin = false;
+        if (SUCCEEDED(SHGetKnownFolderPath(id, 0, nullptr, &w))) {
+            std::wstring o = std::wstring(w) + L"\\";
+            drin = _wcsnicmp(p.c_str(), o.c_str(), o.size()) == 0;
+        }
+        CoTaskMemFree(w);
+        if (drin) return true;
+    }
+    return false;
+}
+
+std::string dos_pfad(const fs::path &p) {
+    std::wstring w(1024, L'\0');
+    DWORD n = GetShortPathNameW(p.c_str(), w.data(), (DWORD)w.size());
+    w.resize(n < w.size() ? n : 0);
+    return schmal(w.empty() ? p.wstring() : w, CP_ACP);
+}
+
+int bildschirm_breite() { return GetSystemMetrics(SM_CXSCREEN); }
+int bildschirm_hoehe() { return GetSystemMetrics(SM_CYSCREEN); }
+
+}

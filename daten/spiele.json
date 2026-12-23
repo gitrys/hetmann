@@ -1,0 +1,173 @@
+{
+  "spiele": [
+    {
+      "id": "schicksalsklinge",
+      "teil": 1,
+      "name": "Die Schicksalsklinge",
+      "kurz": "Schicksalsklinge",
+      "jahr": "1992",
+      "exe": {
+        "original": "SCHICK_PORT_ORIG.EXE",
+        "wichtig": "SCHICK_PORT_WICHTIG.EXE",
+        "alles": "SCHICK_PORT_ALLES.EXE",
+        "standard": "SCHICK_PORT.EXE"
+      },
+      "programm_ordner": [
+        ".",
+        "Schicksalsklinge",
+        "Schicksalsklinge/Nativ",
+        "Schicksalsklinge/Nativ/bin",
+        "..",
+        "../Schicksalsklinge",
+        "../Schicksalsklinge/Nativ",
+        "../Nordlandtrilogie/Schicksalsklinge/Nativ"
+      ],
+      "dos_ordner": [
+        "Schicksalsklinge/DOS",
+        "../Schicksalsklinge/DOS",
+        "../../schicksalsklinge",
+        "DOS"
+      ],
+      "pflichtdateien": [
+        "SCHICK.DAT",
+        "DSAGEN.DAT",
+        "SCHICKM.EXE"
+      ],
+      "original_exe": "SCHICKM.EXE",
+      "original_groesse": 556208,
+      "original_md5": "4ce035f95ead01a8b2553b4487544e5d",
+      "dos_name": "BLADEM",
+      "browser": "https://meowmuhmuhcow.github.io/schicksalsklinge/",
+      "probenlog_skript": "Probenlog/probenlog_fenster.ps1",
+      "spiel_ordner": [
+        "C:\\Program Files (x86)\\GOG Galaxy\\Games\\Realms of Arkania",
+        "C:\\Program Files\\GOG Galaxy\\Games\\Realms of Arkania",
+        "C:\\GOG Games\\Realms of Arkania",
+        "D:\\GOG Games\\Realms of Arkania",
+        "C:\\GOG Games\\Realms of Arkania - Blade of Destiny",
+        "D:\\GOG Games\\Realms of Arkania - Blade of Destiny",
+        "C:\\GOG Games\\Realms of Arkania - Blade of Destiny German",
+        "C:\\Program Files (x86)\\GOG Galaxy\\Games\\Realms of Arkania - Blade of Destiny German"
+      ],
+      "groessen": {
+        "DSAGEN.DAT": 663221
+      },
+      "extras": [
+        {
+          "id": "wsad",
+          "art": "haken",
+          "name": "WSAD zum Bewegen",
+          "beschreibung": "W und S gehen vor und zurück, A und D drehen. Ohne Haken gelten nur die Pfeiltasten.",
+          "schalter": "DSA_WSAD",
+          "standard": "1"
+        },
+        {
+          "id": "drehen",
+          "art": "haken",
+          "name": "Flüssig drehen",
+          "beschreibung": "Die Ansicht schwenkt weich, statt um 90 Grad zu springen.",
+          "schalter": "DSA_DREHEN",
+          "standard": "1",
+          "nicht_bei_original": true,
+          "auch_dosbox": true
+        }
+      ]
+    },
+    {
+      "id": "sternenschweif",
+      "teil": 2,
+      "name": "Sternenschweif",
+      "kurz": "Sternenschweif",
+      "jahr": "1994",
+      "exe": {
+        "original": "SCHWEIF_PORT_ORIG.EXE",
+        "wichtig": "SCHWEIF_PORT_WICHTIG.EXE",
+        "alles": "SCHWEIF_PORT_ALLES.EXE",
+        "standard": "SCHWEIF_PORT.EXE"
+      },
+      "programm_ordner": [
+        ".",
+        "Sternenschweif",
+        "Sternenschweif/Nativ",
+        "Sternenschweif/Nativ/bin",
+        "..",
+        "../Sternenschweif",
+        "../Sternenschweif/Nativ",
+        "../Nordlandtrilogie/Sternenschweif/Nativ"
+      ],
+      "dos_ordner": [
+        "Sternenschweif/DOS",
+        "../Sternenschweif/DOS",
+        "../../sternenschweif",
+        "DOS"
+      ],
+      "pflichtdateien": [
+        "SCHWEIF.EXE",
+        "DATA/STAR.DAT"
+      ],
+      "original_exe": "SCHWEIF.EXE",
+      "original_groesse": 1387552,
+      "original_md5": "da3b59ce86a82e4b8bb14d36ed37d4d0",
+      "dos_name": "SCHWEIF",
+      "browser": "https://meowmuhmuhcow.github.io/sternenschweif/",
+      "probenlog_skript": "Probenlog/probenlog_fenster.ps1",
+      "spiel_ordner": [
+        "C:\\Program Files (x86)\\GOG Galaxy\\Games\\Realms of Arkania 2",
+        "C:\\Program Files\\GOG Galaxy\\Games\\Realms of Arkania 2",
+        "C:\\GOG Games\\Realms of Arkania 2",
+        "D:\\GOG Games\\Realms of Arkania 2",
+        "C:\\GOG Games\\Realms of Arkania - Star Trail",
+        "D:\\GOG Games\\Realms of Arkania - Star Trail"
+      ]
+    },
+    {
+      "id": "riva",
+      "teil": 3,
+      "name": "Schatten über Riva",
+      "kurz": "Schatten über Riva",
+      "jahr": "1996",
+      "exe": {
+        "original": "RIVA_PORT_ORIG.EXE",
+        "wichtig": "RIVA_PORT_WICHTIG.EXE",
+        "alles": "RIVA_PORT_ALLES.EXE",
+        "standard": "RIVA_PORT.EXE"
+      },
+      "programm_ordner": [
+        ".",
+        "Riva",
+        "Riva/Nativ",
+        "Riva/Nativ/bin",
+        "..",
+        "../Riva",
+        "../Riva/Nativ",
+        "../Nordlandtrilogie/Riva/Nativ"
+      ],
+      "dos_ordner": [
+        "Riva/DOS",
+        "../Riva/DOS",
+        "../../riva",
+        "DOS"
+      ],
+      "pflichtdateien": [
+        "RIVA.EXE",
+        "DATA/RIVA.ALF"
+      ],
+      "original_exe": "RIVA.EXE",
+      "original_groesse": 2477899,
+      "original_md5": "fb8f5fc3ba5454c7344c17aaf362de35",
+      "dos_name": "RIVA",
+      "browser": "https://meowmuhmuhcow.github.io/riva/",
+      "probenlog_skript": "Probenlog/probenlog_fenster.ps1",
+      "spiel_ordner": [
+        "C:\\Program Files (x86)\\GOG Galaxy\\Games\\Realms of Arkania 3",
+        "C:\\Program Files\\GOG Galaxy\\Games\\Realms of Arkania 3",
+        "C:\\GOG Games\\Realms of Arkania 3",
+        "D:\\GOG Games\\Realms of Arkania 3",
+        "C:\\Program Files (x86)\\GOG Galaxy\\Games\\Realms of Arkania - Shadows over Riva",
+        "C:\\Program Files\\GOG Galaxy\\Games\\Realms of Arkania - Shadows over Riva",
+        "C:\\GOG Games\\Realms of Arkania - Shadows over Riva",
+        "D:\\GOG Games\\Realms of Arkania - Shadows over Riva"
+      ]
+    }
+  ]
+}

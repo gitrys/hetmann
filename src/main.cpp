@@ -1,0 +1,501 @@
+// Verbindet den Kern mit der Oberfläche in ui/. Nach jeder Änderung rechnet zeige() die ganze Anzeige neu aus.
+#include "hetmann.h"
+#include "start.h"
+#include <thread>
+
+using slint::SharedString;
+
+static const std::vector<const char *> KLAENGE{"aus", "adlib", "windows", "cd", "soundfont", "mt32"};
+static const std::vector<const char *> FENSTER{"vollbild", "2", "3", "4", "5"};
+static const std::vector<const char *> SKALIERUNG{"fuellend", "ganzzahlig"};
+// Diese Extras stehen beim Klang und nicht in der Liste
+static const std::set<std::string> KLANG_EXTRAS{"klang", "mt32_roms", "soundfont", "effekte_lautstaerke"};
+
+/* Eine Liste für die Oberfläche. Nur geänderte Zeilen werden ausgetauscht, damit offene Bereiche,
+ * Tastaturfokus und Rollstand beim Umschalten bleiben. */
+template <typename T> class Liste {
+public:
+    std::shared_ptr<slint::VectorModel<T>> modell = std::make_shared<slint::VectorModel<T>>();
+    void setze(const std::vector<T> &neu) {
+        while (modell->row_count() > neu.size()) modell->erase(modell->row_count() - 1);
+        for (size_t i = 0; i < neu.size(); ++i) {
+            if (i >= modell->row_count()) modell->push_back(neu[i]);
+            else if (!(*modell->row_data(i) == neu[i])) modell->set_row_data(i, neu[i]);
+        }
+    }
+};
+
+static Wahl wahl(const std::string &text, bool an, bool aus = false, const std::string &kurz = "") {
+    Wahl w;
+    w.text = SharedString(text);
+    w.kurz = SharedString(kurz.empty() ? text : kurz);
+    w.an = an;
+    w.aus = aus;
+    w.grau = false;
+    return w;
+}
+
+class Fenster {
+public:
+    Fenster() : ui_(Hetmann::create()), app_(ui_->global<App>()) {
+        kern_.laden();
+        for (size_t i = 0; i < kern_.spiele.size(); ++i) {
+            const std::string &id = kern_.spiele[i].id;
+            if (kern_.einst.beim_oeffnen == id || (kern_.einst.beim_oeffnen == "zuletzt" && kern_.einst.zuletzt == id)) jetzt_ = (int)i;
+        }
+        verbinde();
+        zeige();
+        if (kern_.einst.breite > 0) ui_->window().set_size(slint::LogicalSize({(float)kern_.einst.breite, (float)kern_.einst.hoehe}));
+    }
+
+    void laufen() {
+        ui_->run();
+        auto g = ui_->window().size();
+        float f = ui_->window().scale_factor();
+        if (g.width > 0 && !ui_->window().is_maximized() && !ui_->window().is_fullscreen()) {
+            kern_.einst.breite = (int)(g.width / f);
+            kern_.einst.hoehe = (int)(g.height / f);
+        }
+        kern_.speichern();
+    }
+
+private:
+    Kern kern_;
+    slint::ComponentHandle<Hetmann> ui_;
+    const App &app_;
+    int jetzt_ = 0;
+
+    std::set<std::string> offen_;           // aufgeklappte Extras und Mods
+    std::string klang_offen_;               // Klang, dessen Ordner aufgeklappt sind
+    std::string klang_hinweis_;
+    std::vector<std::string> extras_;       // Zeilen der Extras-Liste
+    std::vector<std::vector<std::string>> wege_;    // je Klang: was hinter "Wählen" steht
+
+    Startergebnis lauf_;
+    slint::Timer waechter_, ordner_;
+    std::pair<const Spiel *, std::vector<fs::file_time_type>> ordnerstand_;
+    bool startet_ = false;
+    std::function<void()> aktion_;          // Knopf in der Meldung
+
+    Liste<Wahl> beim_oeffnen_, nach_start_, stufen_, fenster_, skalierung_, arten_;
+    Liste<SpielZeile> spiele_;
+    Liste<Klang> klaenge_;
+    Liste<ExtraZeile> extra_zeilen_;
+    Liste<ModZeile> mod_zeilen_;
+
+    Spiel &spiel() { return kern_.spiele[jetzt_]; }
+
+    void geaendert() { kern_.speichern(); zeige(); }
+
+    void melde(const std::string &titel, const std::string &text, const std::string &knopf = "", std::function<void()> aktion = {}) {
+        aktion_ = aktion;
+        app_.set_meldung_text(SharedString(text));
+        app_.set_meldung_knopf(SharedString(knopf));
+        app_.set_meldung_titel(SharedString(titel));
+    }
+
+    // ------------------------------------------------ Anzeige
+
+    void zeige() {
+        const Spiel &s = spiel();
+        const Wahl_ &w = s.wahl;
+        const bool nativ = w.art == Nativ, dosbox = w.art == DOSBox, browser = w.art == Browser;
+        const bool eigene_dateien = !s.daten.empty();
+
+        app_.set_design(kern_.einst.design);
+        app_.set_fassung(SharedString(std::string(STARTER_NAME) + " " + STARTER_FASSUNG + ". Quelltext unter der GPL 3, gebaut mit Slint. Die Spiele-Ports sind von MiauKuh."));
+        app_.set_spiel(jetzt_);
+
+        std::vector<Wahl> v{wahl("Das zuletzt gespielte Spiel", kern_.einst.beim_oeffnen == "zuletzt")};
+        for (auto &t : kern_.spiele) v.push_back(wahl("Immer „" + t.kurz + "“", kern_.einst.beim_oeffnen == t.id));
+        beim_oeffnen_.setze(v);
+        nach_start_.setze({wahl("Starter offen lassen", !kern_.einst.schliessen), wahl("Starter schließen", kern_.einst.schliessen)});
+
+        static const char *ROEMISCH[] = {"I", "II", "III"};
+        std::vector<SpielZeile> sz;
+        for (auto &t : kern_.spiele) {
+            SpielZeile z;
+            z.name = SharedString(t.name);
+            z.kurz = SharedString(t.kurz);
+            z.roemisch = SharedString(std::string(ROEMISCH[t.teil - 1]) + ". " + t.kurz);
+            z.zeile = SharedString("Teil " + std::to_string(t.teil) + " der Nordlandtrilogie, " + t.jahr);
+            z.bereit = !t.daten.empty();
+            z.ordner = SharedString(z.bereit ? text(t.daten) : t.falsche_fassung ? "Andere Fassung, nötig ist die deutsche von GOG" : "Noch nicht gewählt");
+            sz.push_back(z);
+        }
+        spiele_.setze(sz);
+        app_.set_fehlt_text(SharedString(s.falsche_fassung
+            ? "Im Spielordner liegt eine andere Fassung. Nötig ist die deutsche Fassung von GOG."
+            : "Der Spielordner fehlt noch. Wähle den Ordner deiner deutschen GOG-Fassung. Danach erscheinen hier die Einstellungen."));
+
+        stufen_.setze({wahl("Original", w.stufe == Original), wahl("Wichtige Fixes", w.stufe == Wichtig), wahl("Alle Fixes", w.stufe == Alles)});
+        std::vector<Wahl> f;
+        for (std::string k : FENSTER) f.push_back(wahl(k == "vollbild" ? "Vollbild" : k + "×", w.fenster == k, browser));
+        fenster_.setze(f);
+        skalierung_.setze({wahl("Füllend", w.skalierung == "fuellend", browser || dosbox), wahl("Ganzzahlig", w.skalierung == "ganzzahlig", browser || dosbox)});
+        app_.set_intro(wahl("Intro abspielen", w.intro, false, "Intro"));
+        const bool kein_log = browser || w.stufe == Original;
+        app_.set_probenlog(wahl("Probenlog anzeigen", w.probenlog && !kein_log, kein_log, "Probenlog"));
+
+        zeige_klang(s, !nativ && w.art != Remaster);
+        zeige_extras(s);
+        zeige_mods(s, !nativ && w.art != Remaster);
+
+        std::vector<Wahl> arten{wahl("Nativ", nativ), wahl("DOSBox", dosbox), wahl("Browser", browser), wahl("Remaster", w.art == Remaster)};
+        for (Wahl &a : arten) a.kurz = "";      // steht klein darunter
+        arten[Remaster].kurz = "geplant";
+        arten_.setze(arten);
+        app_.set_art_hinweis(SharedString(
+            nativ ? "Startet direkt auf deinem Rechner. Alle Einstellungen gelten."
+            : dosbox ? (s.hat_klang() ? "Startet die DOS-Fassung. Klang, Skalierung, Mods und die meisten Extras gelten hier nicht." : "Startet die DOS-Fassung. Die Skalierung gilt hier nicht.")
+            : browser ? "Öffnet die Browser-Fassung. Vom Starter gelten hier nur Version und Intro."
+            : "Dasselbe Spiel mit neuer Grafik. Diese Fassung gibt es noch nicht."));
+        app_.set_spielen_aus(w.art == Remaster || startet_ || (!eigene_dateien && !browser));
+        app_.set_spielen_text(startet_ ? "Startet …" : "Spielen");
+    }
+
+    void zeige_klang(const Spiel &s, bool aus) {
+        app_.set_hat_klang(s.hat_klang());
+        const Extra *laut = s.extra("effekte_lautstaerke");
+        app_.set_hat_lautstaerke(laut != nullptr);
+        app_.set_lautstaerke_aus(aus);
+        app_.set_lautstaerke(laut ? atoi(extra_wert(s, *laut).c_str()) : 100);
+
+        struct Name { const char *lang, *kurz; };
+        static const Name NAMEN[] = {{"Aus", "Aus"}, {"AdLib", "AdLib"}, {"Windows-Synthesizer", "Windows"}, {"CD-Audio", "CD"}, {"SoundFont", "SoundFont"}, {"Roland MT-32", "MT-32"}};
+        std::vector<Klang> zeilen;
+        wege_.clear();
+        const std::string gewaehlt = klang(s);
+        for (size_t i = 0; i < KLAENGE.size(); ++i) {
+            const std::string k = KLAENGE[i];
+            Klang z;
+            z.name = SharedString(NAMEN[i].lang);
+            z.kurz = SharedString(NAMEN[i].kurz);
+            z.bereit = klang_bereit(s, k);
+            z.an = gewaehlt == k;
+            z.aus = aus || !klang_vorhanden(s, k);
+            std::vector<Weg> wege;
+            std::vector<std::string> ziele;
+            auto weg = [&](const std::string &name, const std::string &wert, const std::string &knopf, const std::string &ziel) {
+                Weg g;
+                g.name = SharedString(name);
+                g.wert = SharedString(wert);
+                g.knopf = SharedString(knopf);
+                g.aus = aus;
+                wege.push_back(g);
+                ziele.push_back(ziel);
+            };
+            if (k == "cd") {
+                bool ogg = hat_cd_musik(s);
+                weg("CUE-Datei der CD", !s.wahl.cue.empty() ? s.wahl.cue : ogg ? "Nicht nötig, die Musik liegt im Spielordner" : "Noch nicht gewählt",
+                    !s.wahl.cue.empty() ? "Entfernen" : "Wählen …", "cue");
+                z.fehlt = z.bereit ? "" : "CUE fehlt";
+            } else if (k == "soundfont" || k == "mt32") {
+                std::string id = k == "mt32" ? "mt32_roms" : "soundfont";
+                if (const Extra *x = s.extra(id); x && klang_vorhanden(s, k)) {
+                    bool eigener = s.wahl.extras.count(id), ok = extra_pfad_ok(s, *x);
+                    weg(k == "mt32" ? "Munt" : "FluidSynth", "Mitgeliefert", "", "");
+                    weg(k == "mt32" ? "Ordner mit den MT-32-ROMs" : "SoundFont-Datei (.sf2)", ok || eigener ? text(extra_pfad(s, *x)) : "Noch nicht gewählt",
+                        ok && eigener ? "Entfernen" : ok ? "Ändern …" : "Wählen …", id);
+                    z.fehlt = ok ? "" : k == "mt32" ? "ROMs fehlen" : "Datei fehlt";
+                } else z.fehlt = "nicht in dieser Fassung";
+            }
+            z.hat_wege = !wege.empty();
+            z.offen = z.hat_wege && klang_offen_ == k;
+            if (z.offen) z.hinweis = SharedString(klang_hinweis_);
+            // Bleibt die Liste gleich, bleibt auch das Modell, sonst gälte die Zeile immer als geändert
+            auto alt = klaenge_.modell->row_data(i);
+            if (alt && alt->wege && gleich(*alt->wege, wege)) z.wege = alt->wege;
+            else z.wege = std::make_shared<slint::VectorModel<Weg>>(wege);
+            zeilen.push_back(z);
+            wege_.push_back(ziele);
+        }
+        klaenge_.setze(zeilen);
+    }
+
+    template <typename T> static bool gleich(const slint::Model<T> &m, const std::vector<T> &v) {
+        if (m.row_count() != v.size()) return false;
+        for (size_t i = 0; i < v.size(); ++i) if (!(*m.row_data(i) == v[i])) return false;
+        return true;
+    }
+
+    void zeige_extras(const Spiel &s) {
+        extras_.clear();
+        std::vector<ExtraZeile> zeilen;
+        int an = 0, haken = 0, offen = 0;
+        for (auto &x : s.extras) {
+            if (s.hat_klang() && KLANG_EXTRAS.count(x.id)) continue;
+            ExtraZeile z;
+            z.name = SharedString(x.name);
+            z.info = SharedString(x.beschreibung);
+            z.haken = x.art == Extra::Haken;
+            z.auswahl = x.art == Extra::Auswahl;
+            z.pfad = x.art == Extra::Pfad;
+            z.aus = s.wahl.art == Browser || (s.wahl.art == DOSBox && !x.auch_dosbox) || (x.nicht_bei_original && s.wahl.stufe == Original);
+            const std::string wert = extra_wert(s, x);
+            z.an = z.haken && wert == "1" && !z.aus;
+            z.offen = offen_.count("x:" + x.id);
+            std::vector<Wahl> werte;
+            for (auto &w : x.werte) werte.push_back(wahl(w.name, w.wert == wert, z.aus || !wert_verfuegbar(s, w)));
+            auto alt = extra_zeilen_.modell->row_data(zeilen.size());
+            if (alt && alt->werte && gleich(*alt->werte, werte)) z.werte = alt->werte;
+            else z.werte = std::make_shared<slint::VectorModel<Wahl>>(werte);
+            if (z.pfad) {
+                bool ok = extra_pfad_ok(s, x), eigener = s.wahl.extras.count(x.id);
+                z.wert = SharedString(ok || eigener ? text(extra_pfad(s, x)) : "Noch nicht gewählt");
+                z.knopf = eigener ? "Entfernen" : "Wählen …";
+            }
+            an += z.an;
+            haken += z.haken;
+            offen += z.offen;
+            extras_.push_back(x.id);
+            zeilen.push_back(z);
+        }
+        extra_zeilen_.setze(zeilen);
+        app_.set_extras_an(an);
+        app_.set_extras_haken(haken);
+        app_.set_extras_alle_offen(!zeilen.empty() && offen == (int)zeilen.size());
+    }
+
+    void zeige_mods(const Spiel &s, bool aus) {
+        std::vector<ModZeile> zeilen;
+        int an = 0;
+        for (auto &[id, gewaehlt] : s.wahl.mods) {
+            const Mod &m = s.mods.at(id);
+            ModStand stand;
+            std::string status = mod_status(s, id, stand);
+            ModZeile z;
+            z.name = SharedString(m.name);
+            std::string info = m.beschreibung, von = m.autor.empty() ? "" : "Von " + m.autor;
+            if (!m.version.empty()) von += (von.empty() ? "Version " : ", Version ") + m.version;
+            z.info = SharedString(info + (info.empty() || von.empty() ? "" : "\n") + von);
+            z.konflikte = SharedString(mod_konflikte(s, id));
+            z.status = SharedString(aus ? "Gilt bei dieser Startart nicht" : status);
+            z.warnung = !aus && stand != ModStand::Ruhig;
+            z.aus = aus || (stand == ModStand::Gesperrt && !gewaehlt);
+            z.an = gewaehlt;
+            z.offen = offen_.count("m:" + id);
+            z.erste = zeilen.empty();
+            z.letzte = zeilen.size() + 1 == s.wahl.mods.size();
+            an += !aus && gewaehlt && stand != ModStand::Gesperrt;
+            zeilen.push_back(z);
+        }
+        mod_zeilen_.setze(zeilen);
+        app_.set_hat_mods(s.hat_mods());
+        app_.set_mods_aus(aus);
+        app_.set_mods_an(an);
+    }
+
+    // ------------------------------------------------ Eingaben
+
+    void klappe(const std::string &was) {
+        if (!offen_.erase(was)) offen_.insert(was);
+        zeige();
+    }
+
+    void verbinde() {
+        app_.set_beim_oeffnen(beim_oeffnen_.modell);
+        app_.set_nach_start(nach_start_.modell);
+        app_.set_spiele(spiele_.modell);
+        app_.set_stufen(stufen_.modell);
+        app_.set_fenster(fenster_.modell);
+        app_.set_skalierung(skalierung_.modell);
+        app_.set_klaenge(klaenge_.modell);
+        app_.set_extras(extra_zeilen_.modell);
+        app_.set_mods(mod_zeilen_.modell);
+        app_.set_arten(arten_.modell);
+
+        app_.on_waehle_design([this](int i) { kern_.einst.design = i; geaendert(); });
+        app_.on_waehle_beim_oeffnen([this](int i) { kern_.einst.beim_oeffnen = i == 0 ? "zuletzt" : kern_.spiele[i - 1].id; geaendert(); });
+        app_.on_waehle_nach_start([this](int i) { kern_.einst.schliessen = i == 1; geaendert(); });
+        app_.on_waehle_spiel([this](int i) {
+            if (i == jetzt_) return;
+            jetzt_ = i;
+            offen_.clear();
+            klang_offen_ = klang_hinweis_ = "";
+            zeige();
+        });
+        app_.on_waehle_ordner([this](int i) {
+            Spiel &s = kern_.spiele[i];
+            auto p = system_::ordner_waehlen("Ordner von „" + s.name + "“", s.daten);
+            if (!p) return;
+            std::string fehler = kern_.spielordner_gewaehlt(*p, i);
+            geaendert();
+            if (!fehler.empty()) melde("Hier passt etwas nicht", fehler);
+        });
+        app_.on_waehle_stufe([this](int i) { spiel().wahl.stufe = (Stufe)i; geaendert(); });
+        app_.on_waehle_fenster([this](int i) { spiel().wahl.fenster = FENSTER[i]; geaendert(); });
+        app_.on_waehle_skalierung([this](int i) { spiel().wahl.skalierung = SKALIERUNG[i]; geaendert(); });
+        app_.on_klick_intro([this] { spiel().wahl.intro ^= true; geaendert(); });
+        app_.on_klick_probenlog([this] { spiel().wahl.probenlog ^= true; geaendert(); });
+        app_.on_waehle_art([this](int i) { spiel().wahl.art = (Startart)i; geaendert(); });
+
+        app_.on_waehle_klang([this](int i) {
+            spiel().wahl.musik = KLAENGE[i];
+            klang_offen_ = wege_[i].empty() ? "" : KLAENGE[i];
+            klang_hinweis_ = "";
+            geaendert();
+        });
+        app_.on_klappe_klang([this](int i) {
+            klang_offen_ = klang_offen_ == KLAENGE[i] ? "" : KLAENGE[i];
+            klang_hinweis_ = "";
+            zeige();
+        });
+        app_.on_klick_weg([this](int i, int j) { klick_weg(KLAENGE[i], wege_[i][j]); });
+        app_.on_setze_lautstaerke([this](int n) {
+            if (const Extra *x = spiel().extra("effekte_lautstaerke")) setze_extra(spiel(), *x, std::to_string(n));
+            geaendert();
+        });
+
+        app_.on_klick_extra([this](int i) {
+            Spiel &s = spiel();
+            const Extra &x = *s.extra(extras_[i]);
+            if (x.art == Extra::Haken) setze_extra(s, x, extra_wert(s, x) == "1" ? "0" : "1");
+            else if (x.art == Extra::Pfad && !waehle_pfad(s, x)) return;
+            geaendert();
+        });
+        app_.on_klappe_extra([this](int i) { klappe("x:" + extras_[i]); });
+        app_.on_waehle_extra_wert([this](int i, int j) {
+            const Extra &x = *spiel().extra(extras_[i]);
+            setze_extra(spiel(), x, x.werte[j].wert);
+            geaendert();
+        });
+        app_.on_klappe_alle_extras([this] {
+            bool zu = app_.get_extras_alle_offen();
+            for (auto &id : extras_) { if (zu) offen_.erase("x:" + id); else offen_.insert("x:" + id); }
+            zeige();
+        });
+
+        app_.on_klick_mod([this](int i) { spiel().wahl.mods[i].second ^= true; geaendert(); });
+        app_.on_klappe_mod([this](int i) { klappe("m:" + spiel().wahl.mods[i].first); });
+        app_.on_schiebe_mod([this](int i, int um) {
+            auto &m = spiel().wahl.mods;
+            if (i + um < 0 || i + um >= (int)m.size()) return;
+            std::swap(m[i], m[i + um]);
+            geaendert();
+        });
+        app_.on_oeffne_mods_ordner([this] {
+            std::error_code ec;
+            fs::path p = mods_ordner(spiel());
+            fs::create_directories(p, ec);
+            if (!system_::oeffnen(text(p))) melde("Der Mods-Ordner ließ sich nicht öffnen", text(p));
+        });
+
+        app_.on_spielen([this] { spielen(); });
+        app_.on_meldung_aktion([this] {
+            app_.set_meldung_titel("");
+            if (auto a = std::move(aktion_)) a();
+        });
+        // Neue Mods oder ein neu dazugelegtes Spiel zeigen, ohne dass man den Starter neu öffnen muss
+        ordner_.start(slint::TimerMode::Repeated, std::chrono::seconds(2), [this] {
+            if (auto z = ordnerstand(); z != ordnerstand_) {
+                ordnerstand_ = z;
+                kern_.suchen(spiel());
+                zeige();
+            }
+        });
+    }
+
+    std::pair<const Spiel *, std::vector<fs::file_time_type>> ordnerstand() {
+        std::vector<fs::file_time_type> r;
+        for (auto &p : {spiel().programm, mods_ordner(spiel())}) { std::error_code ec; r.push_back(fs::last_write_time(p, ec)); }
+        return {&spiel(), r};
+    }
+
+    // Fragt nach Datei oder Ordner, ein schon gewählter wird entfernt. false = abgebrochen
+    bool waehle_pfad(Spiel &s, const Extra &x) {
+        if (s.wahl.extras.count(x.id) && extra_pfad_ok(s, x)) { s.wahl.extras.erase(x.id); return true; }
+        auto p = x.endung.empty() ? system_::ordner_waehlen(x.name, extra_pfad(s, x)) : system_::datei_waehlen(x.name, x.name, x.endung, extra_pfad(s, x).parent_path());
+        if (!p) return false;
+        s.wahl.extras[x.id] = text(*p);
+        if (extra_pfad_ok(s, x)) return true;
+        s.wahl.extras.erase(x.id);
+        std::string namen;
+        for (auto &d : x.dateien) namen += (namen.empty() ? "" : " und ") + d.name;
+        melde("Dort fehlt etwas", namen.empty() ? "Die Datei lässt sich nicht lesen." : "In diesem Ordner liegen " + namen + " nicht oder haben die falsche Größe.");
+        return false;
+    }
+
+    void klick_weg(const std::string &k, const std::string &ziel) {
+        Spiel &s = spiel();
+        const std::string vorher = klang(s);
+        klang_hinweis_ = "";
+        if (ziel == "cue") {
+            if (!s.wahl.cue.empty()) s.wahl.cue.clear();
+            else {
+                auto p = system_::datei_waehlen("CUE-Datei der CD", "CUE-Datei", "cue", s.daten);
+                if (!p) return;
+                s.wahl.cue = text(*p);
+            }
+        } else {
+            const Extra *x = s.extra(ziel);
+            if (!x || !waehle_pfad(s, *x)) return;
+        }
+        // Wer die Dateien gerade ausgesucht hat, will den Klang auch hören
+        if (klang_bereit(s, k)) s.wahl.musik = k;
+        else if (vorher == k) {
+            s.wahl.musik = "windows";
+            klang_hinweis_ = "Die Musik steht jetzt auf Windows-Synthesizer.";
+        }
+        klang_offen_ = k;
+        geaendert();
+    }
+
+    // ------------------------------------------------ Starten
+
+    void spielen() {
+        Spiel &s = spiel();
+        if (startet_) return;
+        if (s.wahl.art == Nativ && s.exe_datei().empty()) {
+            int i = jetzt_;
+            melde("Das Spielprogramm fehlt",
+                  "„" + s.exe[s.wahl.stufe] + "“ liegt nicht neben dem Starter. Die Datei gehört zum Port von MiauKuh. Wähle den Ordner, in dem sie liegt.",
+                  "Ordner wählen …", [this, i] {
+                      auto p = system_::ordner_waehlen("Ordner mit dem Port von MiauKuh", system_::programmordner());
+                      if (!p) return;
+                      std::string fehler = kern_.programm_gewaehlt(*p, kern_.spiele[i]);
+                      geaendert();
+                      if (!fehler.empty()) melde("Hier passt etwas nicht", fehler);
+                  });
+            return;
+        }
+        kern_.einst.zuletzt = s.id;
+        startet_ = true;
+        geaendert();
+        // DOSBox braucht beim ersten Mal einige Sekunden, solange soll das Fenster weiter antworten
+        std::thread([this, kopie = s] {
+            Startergebnis e = starte(kopie);
+            slint::invoke_from_event_loop([this, e] { gestartet(e); });
+        }).detach();
+    }
+
+    void gestartet(const Startergebnis &e) {
+        startet_ = false;
+        zeige();
+        if (!e.fehler.empty()) { melde("Das Spiel startet nicht", e.fehler); return; }
+        lauf_ = e;
+        if (!e.prozess) {
+            if (kern_.einst.schliessen) slint::quit_event_loop();
+            return;
+        }
+        // Stürzt das Spiel gleich ab, soll man das auch sehen, wenn sich der Starter schließen soll
+        auto sekunden = std::make_shared<int>(0);
+        waechter_.start(slint::TimerMode::Repeated, std::chrono::seconds(1), [this, sekunden] {
+            auto ende = lauf_.prozess->beendet();
+            if (!ende) {
+                if (++*sekunden >= 3 && kern_.einst.schliessen) slint::quit_event_loop();
+                return;
+            }
+            waechter_.stop();
+            std::string bericht = absturz_bericht(lauf_);
+            lauf_ = {};
+            if (!bericht.empty()) melde("Das Spiel ist abgestürzt", bericht);
+            else if (*ende != 0 && *sekunden < 3) melde("Das Spiel hat sich gleich wieder beendet", "Rückgabewert " + std::to_string(*ende) + ".");
+            else if (kern_.einst.schliessen) slint::quit_event_loop();
+        });
+    }
+};
+
+int main() {
+    Fenster().laufen();
+}

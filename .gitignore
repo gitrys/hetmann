@@ -1,0 +1,29 @@
+# Gebautes
+/bau/
+*.exe
+*.EXE
+
+# Eigene Einstellungen
+starter.json
+einstellungen.ini
+
+# Originaldateien der Spiele und ROMs gehören nie in dieses Projekt
+*.DAT
+*.dat
+*.ALF
+*.GAM
+*.CHR
+*.NVF
+*.gog
+*.cue
+*.CUE
+*.ogg
+*.OGG
+*.wav
+*.WAV
+*.rom
+*.ROM
+*.sf2
+*.sf3
+mt32-roms/
+Thorwal_3D.html

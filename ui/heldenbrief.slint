@@ -1,0 +1,50 @@
+import { App } from "app.slint";
+import { Stil } from "stil.slint";
+import { T, Klick, FettText, Spalte, GruppeVersion, GruppeBild, GruppeKlang, GruppeStart, GruppeExtras, GruppeMods, Startarten, Spielknopf, Hauptknopf, Starthinweis, Radknopf } from "teile.slint";
+
+export component Heldenbrief {
+    HorizontalLayout {
+        Rectangle {
+            width: 436px;
+            clip: true;
+            background: Stil.grund;
+            ritter := Image {
+                x: -70px; y: -44px;
+                height: max(912px, parent.height + 92px);
+                width: self.height * self.source.width / self.source.height;
+                source: @image-url("bilder/ritter.jpg");
+            }
+        }
+        VerticalLayout {
+            padding: 44px; padding-top: 22px; padding-bottom: 16px; padding-right: 34px;
+            HorizontalLayout {
+                height: 44px; spacing: 26px;
+                for s[i] in App.spiele: kl := Klick {
+                    name: s.kurz; an: i == App.spiel; accessible-role: radio-button; schalter: true; horizontal-stretch: 0;
+                    geklickt => { App.zu-spiel(i); }
+                    VerticalLayout { alignment: center; FettText { text: s.roemisch; fett: i == App.spiel; farbe: i == App.spiel || kl.drauf ? Stil.akzent : Stil.tinte; } }
+                }
+                Rectangle { horizontal-stretch: 1; }
+                Radknopf { }
+            }
+            T { text: App.spiele[App.spiel].name; font-family: Stil.titel; font-size: 54px; }
+            Rectangle { height: 8px; }
+            if !App.spiele[App.spiel].bereit: VerticalLayout {
+                alignment: start; spacing: 24px; padding-top: 12px; vertical-stretch: 1;
+                T { text: App.fehlt-text; font-size: 20px; wrap: word-wrap; }
+                HorizontalLayout { alignment: start; Hauptknopf { text: "Ordner wählen …"; groesse: 21px; geklickt => { App.waehle-ordner(App.spiel); } } }
+            }
+            if App.spiele[App.spiel].bereit: VerticalLayout {
+                vertical-stretch: 1;
+                HorizontalLayout {
+                    vertical-stretch: 1; spacing: 20px;
+                    Spalte { GruppeVersion { } if App.hat-klang: GruppeKlang { } if App.hat-mods: GruppeMods { } }
+                    Spalte { GruppeStart { } GruppeBild { } if App.hat-klang: GruppeExtras { } }
+                }
+                HorizontalLayout { padding-top: 12px; spacing: 14px; Startarten { feld: 90px; horizontal-stretch: 0; } Spielknopf { horizontal-stretch: 1; } }
+                Rectangle { height: 8px; }
+                Starthinweis { height: 24px; }
+            }
+        }
+    }
+}

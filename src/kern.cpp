@@ -1,0 +1,629 @@
+#include "kern.h"
+#include "md5.h"
+#include "json.hpp"
+#include "spiele_json.h"
+#include <algorithm>
+#include <fstream>
+#include <sstream>
+
+using json = nlohmann::ordered_json;
+
+fs::path pfad(const std::string &s) { return fs::path(std::u8string(s.begin(), s.end())); }
+std::string text(const fs::path &p) {
+    auto u = p.u8string();
+    return std::string(u.begin(), u.end());
+}
+
+// ---------------------------------------------------------------- Dateien
+
+bool ist_datei(const fs::path &p) { std::error_code ec; return !p.empty() && fs::is_regular_file(p, ec); }
+bool ist_ordner(const fs::path &p) { std::error_code ec; return !p.empty() && fs::is_directory(p, ec); }
+
+std::string gross(std::string s) {
+    for (char &c : s) if (c >= 'a' && c <= 'z') c -= 32;
+    return s;
+}
+
+static std::vector<fs::path> inhalt(const fs::path &ordner) {
+    std::vector<fs::path> r;
+    std::error_code ec;
+    for (fs::directory_iterator i(ordner, fs::directory_options::skip_permission_denied, ec), ende; !ec && i != ende; i.increment(ec)) r.push_back(i->path());
+    std::sort(r.begin(), r.end());
+    return r;
+}
+
+fs::path finde(const fs::path &ordner, const std::string &name) {
+    if (ordner.empty() || name.empty()) return {};
+    fs::path direkt = ordner / pfad(name);
+    std::error_code ec;
+    if (fs::exists(direkt, ec)) return direkt;
+#ifndef _WIN32
+    fs::path hier = ordner;
+    for (auto &teil : pfad(name)) {
+        fs::path treffer;
+        for (auto &p : inhalt(hier)) if (gross(text(p.filename())) == gross(text(teil))) { treffer = p; break; }
+        if (treffer.empty()) return {};
+        hier = treffer;
+    }
+    return hier;
+#endif
+    return {};
+}
+
+bool beschreibbar(const fs::path &ordner) {
+    fs::path probe = ordner / ".starter_schreibtest";
+    bool ok = schreibe(probe, "x");
+    std::error_code ec;
+    fs::remove(probe, ec);
+    return ok;
+}
+
+std::string lies(const fs::path &p, size_t hoechstens) {
+    std::ifstream f(p, std::ios::binary);
+    std::string r;
+    char buf[65536];
+    while (f && r.size() < hoechstens) {
+        f.read(buf, std::min(sizeof buf, hoechstens - r.size()));
+        r.append(buf, (size_t)f.gcount());
+    }
+    return r;
+}
+
+bool schreibe(const fs::path &p, const std::string &inhalt) {
+    std::ofstream f(p, std::ios::binary | std::ios::trunc);
+    f << inhalt;
+    f.close();
+    return !f.fail();
+}
+
+static long groesse(const fs::path &p) {
+    std::error_code ec;
+    auto n = fs::file_size(p, ec);
+    return ec ? -1 : (long)n;
+}
+
+static json lies_json(const fs::path &p) {
+    std::string t = lies(p);
+    if (t.compare(0, 3, "\xEF\xBB\xBF") == 0) t.erase(0, 3);
+    return json::parse(t, nullptr, false);      // Fehler ergeben is_discarded()
+}
+
+static std::string wort(const json &j, const char *k, const std::string &sonst = "") {
+    auto i = j.find(k);
+    if (i == j.end()) return sonst;
+    if (i->is_string()) return i->get<std::string>();
+    return i->is_number_integer() ? std::to_string(i->get<long>()) : sonst;
+}
+static bool haken(const json &j, const char *k, bool sonst = false) {
+    auto i = j.find(k);
+    return i != j.end() && i->is_boolean() ? i->get<bool>() : sonst;
+}
+static long zahl(const json &j, const char *k) {
+    auto i = j.find(k);
+    return i != j.end() && i->is_number_integer() ? i->get<long>() : 0;
+}
+static std::vector<std::string> liste(const json &j, const char *k) {
+    std::vector<std::string> r;
+    if (auto i = j.find(k); i != j.end() && i->is_array()) for (auto &x : *i) if (x.is_string()) r.push_back(x.get<std::string>());
+    return r;
+}
+
+// Relative Pfade gelten ab dem Ordner des Starters
+static fs::path voll(const std::string &p) {
+    if (p.empty()) return {};
+    std::string t = p;
+#ifndef _WIN32
+    std::replace(t.begin(), t.end(), '\\', '/');
+#endif
+    std::error_code ec;
+    fs::path r = fs::weakly_canonical(system_::programmordner() / pfad(t), ec);
+    return ec ? pfad(t) : r;
+}
+
+// ---------------------------------------------------------------- Extras lesen
+
+static bool lies_extra(const json &j, bool fest, Extra &x) {
+    if (!j.is_object()) return false;
+    x.id = wort(j, "id"); x.spiel = wort(j, "spiel"); x.name = wort(j, "name"); x.beschreibung = wort(j, "beschreibung");
+    x.schalter = wort(j, "schalter"); x.endung = wort(j, "endung"); x.standardpfad = wort(j, "standardpfad");
+    x.nicht_bei_original = haken(j, "nicht_bei_original");
+    x.auch_dosbox = haken(j, "auch_dosbox");
+    std::string art = wort(j, "art", "haken");
+    if (art == "haken") x.art = Extra::Haken;
+    else if (art == "auswahl") x.art = Extra::Auswahl;
+    else if (art == "pfad") x.art = Extra::Pfad;
+    else return false;
+    if (auto w = j.find("werte"); w != j.end() && w->is_array())
+        for (auto &e : *w) if (e.is_object()) x.werte.push_back({wort(e, "wert"), wort(e, "name"), wort(e, "braucht")});
+    if (auto d = j.find("dateien"); d != j.end() && d->is_array())
+        for (auto &e : *d) if (e.is_object()) x.dateien.push_back({wort(e, "name"), zahl(e, "groesse")});
+    if (x.art == Extra::Auswahl && x.werte.empty()) return false;
+    x.standard = wort(j, "standard", x.art == Extra::Haken ? "0" : x.art == Extra::Auswahl ? x.werte[0].wert : "");
+    if (x.id.empty() || x.name.empty()) return false;
+    for (unsigned char c : x.id) if (!isalnum(c) && c != '_') return false;
+    for (unsigned char c : x.schalter) if (!isupper(c) && !isdigit(c) && c != '_') return false;
+    // Der feste Anfang verhindert, dass eine extras.json andere Einstellungen überschreibt
+    return x.schalter.size() > 4 && (fest || (x.schalter.size() > 10 && x.schalter.compare(0, 10, "DSA_EXTRA_") == 0));
+}
+
+static void lies_extras(Spiel &s) {
+    s.extras.clear();
+    fs::path datei = s.programm / "extras.json";
+    if (s.programm.empty() || !ist_datei(datei)) datei.clear();
+    if (!datei.empty()) {
+        json j = lies_json(datei);
+        if (j.is_object()) if (auto e = j.find("extras"); e != j.end() && e->is_array())
+            for (auto &o : *e) { Extra x; if (lies_extra(o, false, x) && x.spiel == s.id) s.extras.push_back(x); }
+    }
+    s.extras.insert(s.extras.end(), s.feste_extras.begin(), s.feste_extras.end());
+}
+
+const Extra *Spiel::extra(const std::string &id) const {
+    for (auto &x : extras) if (x.id == id) return &x;
+    return nullptr;
+}
+
+std::string extra_wert(const Spiel &s, const Extra &x) {
+    auto i = s.wahl.extras.find(x.id);
+    if (i == s.wahl.extras.end()) return x.standard;
+    if (x.art == Extra::Haken) return i->second == "1" ? "1" : "0";
+    if (x.art == Extra::Auswahl && std::none_of(x.werte.begin(), x.werte.end(), [&](auto &w) { return w.wert == i->second; })) {
+        // Der Schieberegler darf bei Prozentwerten auch Zwischenstufen wählen
+        bool prozent = x.id == "effekte_lautstaerke" && atoi(i->second.c_str()) >= 1 && atoi(i->second.c_str()) <= 100;
+        return prozent ? i->second : x.standard;
+    }
+    return i->second;
+}
+
+void setze_extra(Spiel &s, const Extra &x, const std::string &wert) {
+    if (wert == x.standard) s.wahl.extras.erase(x.id);
+    else s.wahl.extras[x.id] = wert;
+}
+
+fs::path extra_pfad(const Spiel &s, const Extra &x) {
+    std::string w = extra_wert(s, x);
+    if (!w.empty()) return voll(w);
+    return x.standardpfad.empty() || s.programm.empty() ? fs::path() : s.programm / pfad(x.standardpfad);
+}
+
+bool extra_pfad_ok(const Spiel &s, const Extra &x) {
+    fs::path p = extra_pfad(s, x);
+    if (!x.endung.empty()) return ist_datei(p);
+    if (!ist_ordner(p)) return false;
+    for (auto &d : x.dateien) {
+        fs::path f = finde(p, d.name);
+        if (!ist_datei(f) || (d.groesse > 0 && groesse(f) != d.groesse)) return false;
+    }
+    return true;
+}
+
+bool wert_verfuegbar(const Spiel &s, const Extra::Wert &w) {
+    if (w.braucht.empty()) return true;
+    const Extra *x = s.extra(w.braucht);
+    return x && x->art == Extra::Pfad && extra_pfad_ok(s, *x);
+}
+
+// ---------------------------------------------------------------- Klang
+
+bool hat_cd_musik(const Spiel &s) { return ist_datei(finde(s.daten, "MUSIC/Track02.OGG")); }
+
+static const Extra::Wert *klang_eintrag(const Spiel &s, const std::string &musik) {
+    if (const Extra *x = s.extra("klang")) for (auto &w : x->werte) if (w.wert == musik) return &w;
+    return nullptr;
+}
+
+bool klang_vorhanden(const Spiel &s, const std::string &musik) {
+    return (musik != "soundfont" && musik != "mt32") || klang_eintrag(s, musik);
+}
+
+bool klang_bereit(const Spiel &s, const std::string &musik) {
+    if (musik == "cd") return ist_datei(voll(s.wahl.cue)) || hat_cd_musik(s);
+    if (musik == "soundfont" || musik == "mt32") {
+        const Extra::Wert *w = klang_eintrag(s, musik);
+        return w && wert_verfuegbar(s, *w);
+    }
+    return true;
+}
+
+std::string klang(const Spiel &s) {
+    if (!s.wahl.musik.empty() && klang_bereit(s, s.wahl.musik)) return s.wahl.musik;
+    return s.wahl.musik.empty() && klang_bereit(s, "cd") ? "cd" : "windows";
+}
+
+// ---------------------------------------------------------------- Mods
+
+fs::path mods_ordner(const Spiel &s) { return (s.programm.empty() ? system_::programmordner() : s.programm) / "mods"; }
+
+static bool mod_id_ok(const std::string &id) {
+    if (id.empty() || id.size() > 40) return false;
+    return std::all_of(id.begin(), id.end(), [](unsigned char c) { return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '-'; });
+}
+
+static bool lies_mod(const fs::path &ordner, Mod &m) {
+    json j = lies_json(ordner / "mod.json");
+    if (!j.is_object()) return false;
+    m.name = wort(j, "name"); m.version = wort(j, "version"); m.autor = wort(j, "autor"); m.beschreibung = wort(j, "beschreibung");
+    m.braucht = liste(j, "braucht"); m.passt_nicht_zu = liste(j, "passt_nicht_zu");
+    if (auto s = j.find("schalter"); s != j.end() && s->is_object())
+        for (auto &[k, v] : s->items()) {
+            // Wie bei den Extras: eine Mod darf keine anderen Einstellungen überschreiben
+            if (k.compare(0, 10, "DSA_EXTRA_") != 0 || k.find('=') != std::string::npos) continue;
+            m.schalter[k] = v.is_string() ? v.get<std::string>() : v.dump();
+            m.einzeln.insert(k);
+        }
+    if (m.name.empty()) return false;
+    for (auto &p : inhalt(ordner / "dateien")) if (ist_datei(p)) m.dateien.insert(gross(text(p.filename())));
+    for (auto &p : inhalt(ordner / "texte")) {
+        std::string name = gross(text(p.filename()));
+        if (name.size() <= 4 || name.compare(name.size() - 4, 4, ".TXT") != 0) continue;
+        name.erase(name.size() - 4);
+        std::istringstream zeilen(lies(p));
+        for (std::string z; std::getline(zeilen, z);) {
+            char *rest = nullptr;
+            long nr = strtol(z.c_str(), &rest, 10);
+            if (rest == z.c_str()) continue;
+            while (*rest == ' ') ++rest;
+            if (*rest == '=') m.einzeln.insert(name + " Nr. " + std::to_string(nr));
+        }
+    }
+    return true;
+}
+
+// Reihenfolge und Haken bleiben, neue Mods kommen ausgeschaltet ans Ende
+static void lies_mods(Spiel &s) {
+    s.mods.clear();
+    if (!s.hat_mods()) return;
+    for (auto &p : inhalt(mods_ordner(s))) {
+        Mod m;
+        m.id = text(p.filename());
+        if (ist_ordner(p) && mod_id_ok(m.id) && lies_mod(p, m)) s.mods[m.id] = m;
+    }
+    std::vector<std::pair<std::string, bool>> neu;
+    std::set<std::string> schon;
+    for (auto &m : s.wahl.mods) if (s.mods.count(m.first) && schon.insert(m.first).second) neu.push_back(m);
+    for (auto &[id, m] : s.mods) if (schon.insert(id).second) neu.push_back({id, false});
+    s.wahl.mods = neu;
+}
+
+bool mod_an(const Spiel &s, const std::string &id) {
+    for (auto &m : s.wahl.mods) if (m.first == id) return m.second;
+    return false;
+}
+
+static std::string mod_name(const Spiel &s, const std::string &id) {
+    auto i = s.mods.find(id);
+    return "»" + (i == s.mods.end() ? id : i->second.name) + "«";
+}
+
+static bool enthaelt(const std::vector<std::string> &v, const std::string &x) { return std::find(v.begin(), v.end(), x) != v.end(); }
+
+bool mod_erlaubt(const Spiel &s, const std::string &id, std::string &grund) {
+    const Mod &m = s.mods.at(id);
+    for (auto &b : m.braucht) if (!mod_an(s, b)) {
+        grund = "Braucht " + mod_name(s, b) + (s.mods.count(b) ? ", die Mod ist aus" : ", die Mod fehlt");
+        return false;
+    }
+    for (auto &[anderer, an] : s.wahl.mods) if (an && anderer != id && s.mods.count(anderer))
+        if (enthaelt(m.passt_nicht_zu, anderer) || enthaelt(s.mods.at(anderer).passt_nicht_zu, id)) {
+            grund = "Passt nicht zu " + mod_name(s, anderer);
+            return false;
+        }
+    return true;
+}
+
+std::vector<std::string> mods_reihenfolge(const Spiel &s) {
+    std::vector<std::string> r;
+    std::string grund;
+    for (size_t i = s.wahl.mods.size(); i-- > 0;) {
+        auto &[id, an] = s.wahl.mods[i];
+        if (an && s.mods.count(id) && mod_erlaubt(s, id, grund)) r.push_back(id);
+    }
+    return r;
+}
+
+// Was die spätere Mod von der früheren überschreibt
+static std::vector<std::string> ueberschneidung(const Mod &frueher, const Mod &spaeter) {
+    std::vector<std::string> r;
+    for (auto &d : frueher.dateien) if (spaeter.dateien.count(d)) r.push_back(d);
+    for (auto &e : frueher.einzeln) if (spaeter.einzeln.count(e) || spaeter.dateien.count(e.substr(0, e.find(" Nr. ")))) r.push_back(e);
+    return r;
+}
+
+static std::string kurzfassung(const std::vector<std::string> &v) {
+    return v[0] + (v.size() > 1 ? " und " + std::to_string(v.size() - 1) + " weitere" : "");
+}
+
+std::string mod_konflikte(const Spiel &s, const std::string &id) {
+    const Mod &m = s.mods.at(id);
+    std::string r;
+    for (auto &[anderer, an] : s.wahl.mods) {
+        if (anderer == id || !s.mods.count(anderer)) continue;
+        const Mod &n = s.mods.at(anderer);
+        std::string was;
+        if (enthaelt(m.passt_nicht_zu, anderer) || enthaelt(n.passt_nicht_zu, id)) was = "geht nicht zusammen";
+        else {
+            auto u = ueberschneidung(m, n);
+            if (u.empty()) u = ueberschneidung(n, m);
+            if (u.empty()) continue;
+            was = kurzfassung(u);
+        }
+        r += (r.empty() ? "" : ", ") + mod_name(s, anderer) + " (" + was + ")";
+    }
+    return r;
+}
+
+std::string mod_status(const Spiel &s, const std::string &id, ModStand &stand) {
+    std::string grund, gewinnt;
+    stand = ModStand::Gesperrt;
+    if (!mod_erlaubt(s, id, grund)) return grund;
+    stand = ModStand::Ruhig;
+    if (!mod_an(s, id)) return "Aus";
+    auto ids = mods_reihenfolge(s);
+    size_t ich = std::find(ids.begin(), ids.end(), id) - ids.begin();
+    for (size_t i = ids.size(); i-- > 0;) {
+        if (i == ich) continue;
+        const Mod &m = s.mods.at(id), &n = s.mods.at(ids[i]);
+        auto u = i > ich ? ueberschneidung(m, n) : ueberschneidung(n, m);
+        if (u.empty()) continue;
+        if (i > ich) {
+            stand = ModStand::Ueberstimmt;
+            return mod_name(s, ids[i]) + " gewinnt bei " + kurzfassung(u);
+        }
+        if (gewinnt.empty()) gewinnt = "An, gewinnt gegen " + mod_name(s, ids[i]);
+    }
+    return gewinnt.empty() ? "An" : gewinnt;
+}
+
+// ---------------------------------------------------------------- Spiele suchen
+
+static fs::path spieldatei(const fs::path &ordner, const std::string &name) {
+    fs::path p = finde(ordner, name);
+    if (p.empty()) p = finde(ordner, name.compare(0, 5, "DATA/") == 0 ? name.substr(5) : "DATA/" + name);
+    return p;
+}
+
+enum class Fund { Nichts, Unvollstaendig, Falsch, Gut };
+
+static Fund pruefe_ordner(const Spiel &s, const fs::path &ordner) {
+    if (!ist_ordner(ordner)) return Fund::Nichts;
+    size_t da = 0;
+    for (auto &p : s.pflichtdateien) da += ist_datei(spieldatei(ordner, p));
+    if (da == 0) return Fund::Nichts;
+    if (da < s.pflichtdateien.size()) return Fund::Unvollstaendig;
+    for (auto &[name, n] : s.groessen) if (groesse(spieldatei(ordner, name)) != n) return Fund::Falsch;
+    fs::path exe = spieldatei(ordner, s.original_exe);
+    if (groesse(exe) != s.original_groesse || md5(lies(exe)) != s.original_md5) return Fund::Falsch;
+    return Fund::Gut;
+}
+
+static void sammle_ordner(const fs::path &p, int tiefe, std::vector<fs::path> &r) {
+    r.push_back(p);
+    if (tiefe > 0) for (auto &u : inhalt(p)) if (ist_ordner(u) && r.size() < 3000) sammle_ordner(u, tiefe - 1, r);
+}
+
+static fs::path programm_in(const Spiel &s, const fs::path &ordner) {
+    for (auto &n : {s.exe[Alles], s.exe[Wichtig], s.exe[Original], s.exe_standard}) {
+        if (ist_datei(finde(ordner, n))) return ordner;
+#ifndef _WIN32
+        if (n.size() > 4 && ist_datei(finde(ordner, n.substr(0, n.size() - 4)))) return ordner;
+#endif
+    }
+    return {};
+}
+
+fs::path Spiel::exe_datei() const {
+    std::vector<std::string> namen{exe[wahl.stufe]};
+    if (wahl.stufe == Alles) namen.push_back(exe_standard);
+    for (auto &n : namen) {
+        fs::path p = finde(programm, n);
+#ifndef _WIN32
+        if (p.empty() && n.size() > 4) p = finde(programm, n.substr(0, n.size() - 4));
+#endif
+        if (ist_datei(p)) return p;
+    }
+    return {};
+}
+
+void Kern::suchen(Spiel &s) {
+    std::vector<fs::path> orte;
+    if (!s.wahl.programmordner.empty()) orte.push_back(voll(s.wahl.programmordner));
+    for (auto &o : s.programm_ordner) orte.push_back(voll(o));
+    s.programm.clear();
+    for (auto &o : orte) if (!(s.programm = programm_in(s, o)).empty()) break;
+
+    s.daten.clear();
+    s.falsche_fassung = false;
+    auto probiere = [&](const fs::path &o) {
+        for (auto &k : {o, o.parent_path()}) {
+            Fund f = pruefe_ordner(s, k);
+            if (f == Fund::Gut) { s.daten = k; return true; }
+            if (f == Fund::Falsch) s.falsche_fassung = true;
+        }
+        return false;
+    };
+    // Ein von Hand gewählter Ordner gilt, auch wenn dort die falsche Fassung liegt
+    bool fertig = !s.wahl.spielordner.empty() && (probiere(voll(s.wahl.spielordner)) || s.falsche_fassung);
+    if (!fertig) {
+        std::vector<fs::path> k{voll("Spieldaten/" + s.id), voll(".")};
+        if (std::string u = system_::umgebung("SPIELPFAD"); !u.empty()) k.push_back(pfad(u));
+        for (auto &o : system_::gog_ordner()) { k.push_back(o); k.push_back(o / "app"); }
+        for (auto &o : s.spiel_ordner) k.push_back(pfad(o));
+        for (auto &o : k) if (probiere(o)) break;
+        if (!s.daten.empty()) s.falsche_fassung = false;
+    }
+    lies_extras(s);
+    lies_mods(s);
+}
+
+std::string Kern::spielordner_gewaehlt(const fs::path &ordner, int fuer) {
+    std::vector<fs::path> orte;
+    sammle_ordner(ordner, 3, orte);
+    orte.push_back(ordner.parent_path());
+    Fund bester = Fund::Nichts;
+    bool gefunden = false;
+    for (size_t i = 0; i < spiele.size(); ++i) {
+        Spiel &s = spiele[i];
+        // Andere Teile werden nur mitgenommen, wenn sie noch fehlen
+        if ((int)i != fuer && !s.daten.empty()) continue;
+        for (auto &o : orte) {
+            Fund f = pruefe_ordner(s, o);
+            if ((int)i == fuer) bester = std::max(bester, f);
+            if (f != Fund::Gut) continue;
+            s.wahl.spielordner = text(o);
+            suchen(s);
+            gefunden |= (int)i == fuer;
+            break;
+        }
+    }
+    if (gefunden) return "";
+    const std::string &name = spiele[fuer].name;
+    if (bester == Fund::Falsch) return "Das ist eine andere Fassung von „" + name + "“. Nötig ist die deutsche Fassung von GOG.";
+    if (bester == Fund::Unvollstaendig) return "In diesem Ordner fehlen Dateien von „" + name + "“. Nötig ist der ganze Ordner der deutschen GOG-Fassung.";
+    return "In diesem Ordner liegt „" + name + "“ nicht. Nötig ist der Ordner der deutschen GOG-Fassung.";
+}
+
+std::string Kern::programm_gewaehlt(const fs::path &ordner, Spiel &s) {
+    std::vector<fs::path> orte;
+    sammle_ordner(ordner, 3, orte);
+    for (auto &o : orte) if (!programm_in(s, o).empty()) {
+        s.wahl.programmordner = text(o);
+        suchen(s);
+        return "";
+    }
+    return "In diesem Ordner liegt keine " + s.exe[Alles] + ".";
+}
+
+// ---------------------------------------------------------------- Einstellungen
+
+static const char *STUFEN[] = {"original", "wichtig", "alles"};
+static const char *ARTEN[] = {"nativ", "dosbox", "browser", "remaster"};
+static const char *DESIGNS[] = {"gemaelde", "tafeln", "heldenbrief"};
+
+template <size_t N> static int stelle(const char *(&namen)[N], const std::string &s, int sonst) {
+    for (size_t i = 0; i < N; ++i) if (s == namen[i]) return (int)i;
+    return sonst;
+}
+
+static const std::set<std::string> FENSTER{"vollbild", "2", "3", "4", "5"}, SKALIERUNG{"fuellend", "ganzzahlig"},
+    MUSIK{"aus", "adlib", "windows", "cd", "soundfont", "mt32"};
+
+static std::string aus(const std::set<std::string> &erlaubt, const std::string &w, const std::string &sonst) { return erlaubt.count(w) ? w : sonst; }
+
+void Kern::laden() {
+    json k = json::parse(SPIELE_JSON, nullptr, false);
+    spiele.clear();
+    for (auto &j : k["spiele"]) {
+        Spiel s;
+        s.id = wort(j, "id"); s.name = wort(j, "name"); s.kurz = wort(j, "kurz"); s.jahr = wort(j, "jahr"); s.teil = (int)zahl(j, "teil");
+        for (int i = 0; i < 3; ++i) s.exe[i] = wort(j["exe"], STUFEN[i]);
+        s.exe_standard = wort(j["exe"], "standard");
+        s.programm_ordner = liste(j, "programm_ordner"); s.spiel_ordner = liste(j, "spiel_ordner"); s.dos_ordner = liste(j, "dos_ordner");
+        s.pflichtdateien = liste(j, "pflichtdateien");
+        s.original_exe = wort(j, "original_exe"); s.original_md5 = wort(j, "original_md5"); s.original_groesse = zahl(j, "original_groesse");
+        if (auto g = j.find("groessen"); g != j.end()) for (auto &[n, v] : g->items()) s.groessen[n] = v.get<long>();
+        s.dos_name = wort(j, "dos_name"); s.browser = wort(j, "browser"); s.probenlog_skript = wort(j, "probenlog_skript");
+        if (auto e = j.find("extras"); e != j.end()) for (auto &o : *e) { Extra x; if (lies_extra(o, true, x)) s.feste_extras.push_back(x); }
+        spiele.push_back(s);
+    }
+
+    fs::path neben = system_::programmordner() / "starter.json", eigen = system_::einstellungsordner() / "starter.json";
+    datei_ = ist_datei(neben) || beschreibbar(system_::programmordner()) ? neben : eigen;
+    if (!ist_datei(datei_)) uebernehmen(system_::programmordner() / "einstellungen.ini");
+
+    json j = lies_json(datei_);
+    if (j.is_object()) {
+        einst.design = stelle(DESIGNS, wort(j, "aussehen"), 1);
+        einst.beim_oeffnen = wort(j, "beim_oeffnen", "zuletzt");
+        einst.zuletzt = wort(j, "zuletzt");
+        einst.schliessen = haken(j, "nach_dem_start_schliessen");
+        einst.breite = (int)zahl(j, "breite"); einst.hoehe = (int)zahl(j, "hoehe");
+        auto alle = j.find("spiele");
+        for (Spiel &s : spiele) {
+            if (alle == j.end() || !alle->is_object() || !alle->contains(s.id) || !(*alle)[s.id].is_object()) continue;
+            const json &w = (*alle)[s.id];
+            s.wahl.stufe = (Stufe)stelle(STUFEN, wort(w, "stufe"), Alles);
+            s.wahl.art = (Startart)stelle(ARTEN, wort(w, "startart"), Nativ);
+            s.wahl.fenster = aus(FENSTER, wort(w, "fenster"), "vollbild");
+            s.wahl.skalierung = aus(SKALIERUNG, wort(w, "skalierung"), "fuellend");
+            s.wahl.musik = aus(MUSIK, wort(w, "musik"), "");
+            s.wahl.cue = wort(w, "cue");
+            s.wahl.intro = haken(w, "intro", true);
+            s.wahl.probenlog = haken(w, "probenlog");
+            s.wahl.spielordner = wort(w, "spielordner");
+            s.wahl.programmordner = wort(w, "programmordner");
+            if (auto x = w.find("extras"); x != w.end() && x->is_object()) for (auto &[n, v] : x->items()) if (v.is_string()) s.wahl.extras[n] = v.get<std::string>();
+            if (auto m = w.find("mods"); m != w.end() && m->is_array())
+                for (auto &e : *m) if (e.is_object() && mod_id_ok(wort(e, "id"))) s.wahl.mods.push_back({wort(e, "id"), haken(e, "an")});
+        }
+    }
+    for (Spiel &s : spiele) suchen(s);
+}
+
+void Kern::speichern() {
+    json j;
+    j["aussehen"] = DESIGNS[einst.design];
+    j["beim_oeffnen"] = einst.beim_oeffnen;
+    j["zuletzt"] = einst.zuletzt;
+    j["nach_dem_start_schliessen"] = einst.schliessen;
+    j["breite"] = einst.breite; j["hoehe"] = einst.hoehe;
+    for (const Spiel &s : spiele) {
+        json w;
+        w["stufe"] = STUFEN[s.wahl.stufe]; w["startart"] = ARTEN[s.wahl.art];
+        w["fenster"] = s.wahl.fenster; w["skalierung"] = s.wahl.skalierung;
+        w["musik"] = s.wahl.musik; w["cue"] = s.wahl.cue;
+        w["intro"] = s.wahl.intro; w["probenlog"] = s.wahl.probenlog;
+        w["spielordner"] = s.wahl.spielordner; w["programmordner"] = s.wahl.programmordner;
+        w["extras"] = json::object();
+        for (auto &[n, v] : s.wahl.extras) w["extras"][n] = v;
+        w["mods"] = json::array();
+        for (auto &[id, an] : s.wahl.mods) w["mods"].push_back({{"id", id}, {"an", an}});
+        j["spiele"][s.id] = w;
+    }
+    std::error_code ec;
+    fs::create_directories(datei_.parent_path(), ec);
+    // Erst daneben schreiben, dann tauschen: bei einem Absturz bleibt die alte Datei heil
+    fs::path neu = datei_;
+    neu += ".neu";
+    if (schreibe(neu, j.dump(2, ' ', false, json::error_handler_t::replace) + "\n")) fs::rename(neu, datei_, ec);
+}
+
+void Kern::uebernehmen(const fs::path &ini) {
+    std::istringstream zeilen(lies(ini));
+    auto saeubern = [](std::string s) {
+        size_t a = s.find_first_not_of(" \t\r"), b = s.find_last_not_of(" \t\r");
+        return a == std::string::npos ? std::string() : s.substr(a, b - a + 1);
+    };
+    Spiel *s = nullptr;
+    std::string musik, synth;
+    for (std::string z; std::getline(zeilen, z);) {
+        z = saeubern(z);
+        if (z.size() > 2 && z.front() == '[' && z.back() == ']') {
+            s = nullptr;
+            for (Spiel &x : spiele) if (x.id == z.substr(1, z.size() - 2)) s = &x;
+            continue;
+        }
+        size_t g = z.find('=');
+        if (g == std::string::npos || z[0] == ';' || z[0] == '#') continue;
+        std::string k = saeubern(z.substr(0, g)), v = saeubern(z.substr(g + 1));
+        if (!s) { if (k == "letztes_spiel") einst.zuletzt = v; continue; }
+        Wahl_ &w = s->wahl;
+        if (k == "stufe") w.stufe = (Stufe)stelle(STUFEN, v, Alles);
+        else if (k == "fenster") w.fenster = aus(FENSTER, v, "vollbild");
+        else if (k == "skalierung") w.skalierung = aus(SKALIERUNG, v, "fuellend");
+        else if (k == "probenlog") w.probenlog = v == "1";
+        else if (k == "intro") w.intro = v != "0";
+        else if (k == "spielpfad" && v != "-") w.spielordner = v;
+        else if (k == "port_ordner") w.programmordner = v;
+        else if (s->teil == 1 && k == "cue") w.cue = v;
+        else if (s->teil == 1 && k == "musik") musik = v;
+        else if (s->teil == 1 && (k == "wsad" || k == "drehen") && v == "0") w.extras[k] = "0";
+        else if (k == "extra_klang") synth = v;
+        else if (k.compare(0, 6, "extra_") == 0 && !v.empty()) w.extras[k.substr(6)] = v;
+        else if (s->teil == 1 && k == "mods") {
+            std::istringstream teile(v);
+            for (std::string t; std::getline(teile, t, ';');) if (t.size() > 1 && mod_id_ok(t.substr(1))) w.mods.push_back({t.substr(1), t[0] == '+'});
+        }
+    }
+    if (!spiele.empty() && !musik.empty())
+        spiele[0].wahl.musik = musik == "off" ? "aus" : musik == "cd" ? "cd" : synth == "soundfont" || synth == "mt32" ? synth : "windows";
+}

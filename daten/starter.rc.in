@@ -1,0 +1,18 @@
+#include <windows.h>
+#pragma code_page(65001)
+1 ICON "@CMAKE_CURRENT_SOURCE_DIR@/daten/hetmann.ico"
+1 VERSIONINFO
+FILEVERSION @PROJECT_VERSION_MAJOR@,@PROJECT_VERSION_MINOR@,@PROJECT_VERSION_PATCH@,0
+PRODUCTVERSION @PROJECT_VERSION_MAJOR@,@PROJECT_VERSION_MINOR@,@PROJECT_VERSION_PATCH@,0
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+{
+    BLOCK "StringFileInfo" { BLOCK "040704B0" {
+        VALUE "FileDescription", "@STARTER_NAME@, Starter für die Nordlandtrilogie"
+        VALUE "FileVersion", "@PROJECT_VERSION@"
+        VALUE "ProductName", "@STARTER_NAME@"
+        VALUE "ProductVersion", "@PROJECT_VERSION@"
+        VALUE "OriginalFilename", "@STARTER_NAME@.exe"
+    } }
+    BLOCK "VarFileInfo" { VALUE "Translation", 0x407, 1200 }
+}

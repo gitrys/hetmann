@@ -1,0 +1,51 @@
+// Alles, was je nach Betriebssystem anders geht. Der Rest des Starters kennt nur diese Datei.
+#pragma once
+#include <filesystem>
+#include <map>
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace fs = std::filesystem;
+
+// Im ganzen Programm sind Texte UTF-8
+fs::path pfad(const std::string &utf8);
+std::string text(const fs::path &p);
+
+namespace system_ {
+
+using Umgebung = std::map<std::string, std::string>;
+
+struct Auftrag {
+    fs::path programm;
+    std::vector<std::string> argumente;
+    fs::path arbeitsordner;
+    Umgebung umgebung;              // kommt zur eigenen Umgebung dazu
+    enum { Normal, Unsichtbar, EigeneKonsole } fenster = Normal;
+};
+
+class Prozess {
+public:
+    virtual ~Prozess() = default;
+    // Wartet höchstens so lange, leer = läuft noch
+    virtual std::optional<int> beendet(int warte_ms = 0) = 0;
+};
+
+fs::path programmordner();
+fs::path einstellungsordner();      // falls neben dem Starter nicht geschrieben werden darf
+std::string umgebung(const char *name);
+
+std::unique_ptr<Prozess> starten(const Auftrag &a);
+bool oeffnen(const std::string &adresse_oder_ordner);
+
+std::optional<fs::path> ordner_waehlen(const std::string &titel, const fs::path &beginn);
+std::optional<fs::path> datei_waehlen(const std::string &titel, const std::string &art, const std::string &endung, const fs::path &beginn);
+
+std::vector<fs::path> gog_ordner(); // Spiele, die GOG installiert hat
+bool ist_programmordner(const fs::path &p);     // "Program Files"
+std::string dos_pfad(const fs::path &p);        // für die dosbox.conf, in der Zeichentabelle des Systems
+int bildschirm_breite();
+int bildschirm_hoehe();
+
+}

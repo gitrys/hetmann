@@ -1,0 +1,131 @@
+import { App, Wahl, Seite, Weg, Klang, ExtraZeile, ModZeile, SpielZeile } from "app.slint";
+import { Stil } from "stil.slint";
+import { T, Info, Klick, Verweis, Option, Bild, Hauptknopf } from "teile.slint";
+import { Gemaelde } from "gemaelde.slint";
+import { Tafeln } from "tafeln.slint";
+import { Heldenbrief } from "heldenbrief.slint";
+
+export { App, Wahl, Seite, Weg, Klang, ExtraZeile, ModZeile, SpielZeile }
+
+component Rahmenknopf inherits Klick {
+    in property <string> text;
+    name: text;
+    min-height: 44px;
+    min-width: t.preferred-width + 40px;
+    Rectangle { border-width: 1px; border-color: Stil.rand; background: root.drauf ? Stil.rand.with-alpha(30%) : transparent; }
+    t := T { width: 100%; text: root.text; horizontal-alignment: center; }
+}
+
+// Dunkelt alles dahinter ab und fängt die Maus
+component Ebene inherits Rectangle {
+    background: #060708a8;
+    TouchArea { scroll-event => { accept } }
+    @children
+}
+
+component Aussehen inherits Klick {
+    in property <int> nr;
+    in property <string> text;
+    name: text; accessible-role: radio-button; schalter: true; an: App.design == nr;
+    geklickt => { App.alles = false; App.seite = Seite.keine; App.zeile = -1; App.waehle-design(nr); }
+    height: 148px;
+    horizontal-stretch: 1;
+    Rectangle {
+        border-width: 2px; border-color: root.an ? Stil.akzent : root.drauf ? Stil.matt : Stil.rand;
+        background: Stil.grund;
+        Rectangle {
+            x: 2px; y: 2px; width: parent.width - 4px; height: 104px; clip: true;
+            background: nr == 0 ? #121315 : nr == 1 ? #08090a : #e4e3de;
+            if nr == 0: Bild { x: 0px; width: 64%; height: 100%; quelle: Stil.bilder[0]; }
+            if nr == 1: Bild { x: 0px; width: 54%; height: 100%; quelle: Stil.bilder[0]; }
+            if nr == 1: Bild { x: 54% * parent.width + 2px; width: 23% * parent.width - 2px; height: 100%; quelle: Stil.bilder[1]; }
+            if nr == 1: Bild { x: 77% * parent.width + 2px; width: 23% * parent.width - 2px; height: 100%; quelle: Stil.bilder[2]; }
+            if nr == 2: Bild { x: 0px; width: 38%; height: 100%; quelle: @image-url("bilder/ritter.jpg"); py: 0.2; }
+        }
+        T { x: 12px; y: 106px; height: 40px; text: root.text; }
+    }
+}
+
+export component Hetmann inherits Window {
+    title: "Hetmann";
+    icon: @image-url("bilder/hetmann.png");
+    background: Stil.d == 1 ? #08090a : Stil.grund;
+    default-font-family: Stil.schrift;
+    preferred-width: 1280px; preferred-height: 820px;
+    min-width: 1180px; min-height: 640px;
+    forward-focus: tasten;
+
+    tasten := FocusScope {
+        key-pressed(e) => {
+            if (e.text == Key.Escape) {
+                if (App.meldung-titel != "") { App.meldung-titel = ""; }
+                else if (App.rad) { App.rad = false; }
+                else { App.alles = false; App.seite = Seite.keine; App.zeile = -1; }
+                return accept;
+            }
+            return reject;
+        }
+        if App.design == 0: Gemaelde { width: 100%; height: 100%; }
+        if App.design == 1: Tafeln { width: 100%; height: 100%; }
+        if App.design == 2: Heldenbrief { width: 100%; height: 100%; }
+
+        if App.rad: Ebene {
+            Rectangle {
+                width: 820px; height: inhalt.preferred-height;
+                background: Stil.tafel; border-width: 1px; border-color: Stil.rand;
+                TouchArea { }
+                inhalt := VerticalLayout {
+                    padding: 40px; padding-top: 26px; padding-bottom: 24px;
+                    HorizontalLayout {
+                        T { text: "Optionen des Starters"; font-family: Stil.titel; font-size: 34px; horizontal-stretch: 1; }
+                        VerticalLayout { alignment: center; Rahmenknopf { text: "Fertig"; geklickt => { App.rad = false; } } }
+                    }
+                    T { text: "Aussehen"; font-weight: Stil.fett; height: 42px; }
+                    HorizontalLayout { spacing: 14px; Aussehen { nr: 0; text: "Gemälde"; } Aussehen { nr: 1; text: "Drei Tafeln"; } Aussehen { nr: 2; text: "Heldenbrief"; } }
+                    HorizontalLayout {
+                        padding-top: 10px; spacing: 40px;
+                        VerticalLayout {
+                            alignment: start; horizontal-stretch: 1;
+                            T { text: "Beim Öffnen zeigen"; font-weight: Stil.fett; height: 38px; }
+                            for w[i] in App.beim-oeffnen: HorizontalLayout { alignment: start; Option { height: 32px; w: w; geklickt => { App.waehle-beim-oeffnen(i); } } }
+                        }
+                        VerticalLayout {
+                            alignment: start; horizontal-stretch: 1;
+                            T { text: "Nach dem Spielstart"; font-weight: Stil.fett; height: 38px; }
+                            for w[i] in App.nach-start: HorizontalLayout { alignment: start; Option { height: 32px; w: w; geklickt => { App.waehle-nach-start(i); } } }
+                        }
+                    }
+                    T { text: "Spielordner"; font-weight: Stil.fett; height: 44px; }
+                    for s[i] in App.spiele: VerticalLayout {
+                        HorizontalLayout {
+                            height: 40px; spacing: 16px;
+                            T { width: 170px; text: s.kurz; }
+                            T { text: s.ordner; color: Stil.matt; overflow: elide; horizontal-stretch: 1; min-width: 100px; }
+                            Verweis { width: 80px; seite: right; text: s.bereit ? "Ändern …" : "Wählen …"; geklickt => { App.waehle-ordner(i); } }
+                        }
+                        Rectangle { height: 1px; background: Stil.rand; }
+                    }
+                    T { text: App.fassung; font-size: 13px; color: Stil.matt; height: 34px; vertical-alignment: bottom; }
+                }
+            }
+        }
+
+        if App.meldung-titel != "": Ebene {
+            Rectangle {
+                width: 580px; height: text.preferred-height;
+                background: Stil.tafel; border-width: 1px; border-color: Stil.rand;
+                text := VerticalLayout {
+                    width: 580px;
+                    padding: 36px; padding-top: 28px; padding-bottom: 30px; spacing: 14px;
+                    T { text: App.meldung-titel; font-family: Stil.titel; font-size: 28px; wrap: word-wrap; }
+                    T { text: App.meldung-text; wrap: word-wrap; }
+                    HorizontalLayout {
+                        padding-top: 10px; spacing: 12px; alignment: start;
+                        if App.meldung-knopf != "": Hauptknopf { min-height: 48px; groesse: Stil.text; text: App.meldung-knopf; geklickt => { App.meldung-aktion(); } }
+                        Rahmenknopf { min-height: 48px; text: App.meldung-knopf != "" ? "Abbrechen" : "Schließen"; geklickt => { App.meldung-titel = ""; } }
+                    }
+                }
+            }
+        }
+    }
+}

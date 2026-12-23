@@ -1,0 +1,100 @@
+// Was die Oberfläche anzeigt und was sie meldet. Gefüllt und beantwortet wird alles in src/main.cpp.
+
+export struct Wahl { text: string, kurz: string, an: bool, aus: bool, grau: bool }
+export struct Weg { name: string, wert: string, knopf: string, aus: bool }
+export struct Klang { name: string, kurz: string, an: bool, aus: bool, bereit: bool, fehlt: string, hat-wege: bool, offen: bool, hinweis: string, wege: [Weg] }
+export struct ExtraZeile { name: string, info: string, haken: bool, auswahl: bool, pfad: bool, an: bool, aus: bool, offen: bool, werte: [Wahl], wert: string, knopf: string }
+export struct ModZeile { name: string, info: string, konflikte: string, status: string, warnung: bool, an: bool, aus: bool, offen: bool, erste: bool, letzte: bool }
+export struct SpielZeile { name: string, kurz: string, roemisch: string, zeile: string, bereit: bool, ordner: string }
+
+export enum Seite { keine, musik, extras, mods }
+
+export global App {
+    // Starter
+    in-out property <int> design: 1;            // 0 Gemälde, 1 Drei Tafeln, 2 Heldenbrief
+    in property <[Wahl]> beim-oeffnen;
+    in property <[Wahl]> nach-start;
+    in property <string> fassung;
+
+    // Spiele
+    in property <int> spiel;
+    in property <[SpielZeile]> spiele: [{ name: "Die Schicksalsklinge", kurz: "Schicksalsklinge", roemisch: "I. Schicksalsklinge", bereit: true }];
+    in property <string> fehlt-text;
+
+    // Einstellungen des gewählten Spiels
+    in property <[Wahl]> stufen;
+    in property <[Wahl]> fenster;
+    in property <[Wahl]> skalierung;
+    in property <Wahl> intro;
+    in property <Wahl> probenlog;
+    in property <bool> hat-klang;
+    in property <[Klang]> klaenge;
+    in property <bool> hat-lautstaerke;
+    in property <bool> lautstaerke-aus;
+    in property <int> lautstaerke: 100;
+    in property <[ExtraZeile]> extras;
+    in property <int> extras-an;
+    in property <int> extras-haken;
+    in property <bool> extras-alle-offen;
+    in property <bool> hat-mods;
+    in property <bool> mods-aus;
+    in property <[ModZeile]> mods;
+    in property <int> mods-an;
+
+    // Starten
+    in property <[Wahl]> arten;
+    in property <string> art-hinweis;
+    in property <bool> spielen-aus;
+    in property <string> spielen-text: "Spielen";
+
+    // Meldung über allem
+    in-out property <string> meldung-titel;
+    in property <string> meldung-text;
+    in property <string> meldung-knopf;
+
+    // Nur Oberfläche
+    in-out property <bool> alles;
+    in-out property <bool> rad;
+    in-out property <Seite> seite;
+    in-out property <int> zeile: -1;
+
+    callback waehle-design(int);
+    callback waehle-beim-oeffnen(int);
+    callback waehle-nach-start(int);
+    callback waehle-spiel(int);
+    callback waehle-ordner(int);
+    callback waehle-stufe(int);
+    callback waehle-fenster(int);
+    callback waehle-skalierung(int);
+    callback klick-intro();
+    callback klick-probenlog();
+    callback waehle-klang(int);
+    callback klappe-klang(int);
+    callback klick-weg(int, int);
+    callback setze-lautstaerke(int);
+    callback klick-extra(int);
+    callback klappe-extra(int);
+    callback waehle-extra-wert(int, int);
+    callback klappe-alle-extras();
+    callback klick-mod(int);
+    callback klappe-mod(int);
+    callback schiebe-mod(int, int);
+    callback oeffne-mods-ordner();
+    callback waehle-art(int);
+    callback spielen();
+    callback meldung-aktion();
+
+    public function zu-spiel(i: int) {
+        root.alles = false;
+        root.seite = Seite.keine;
+        root.zeile = -1;
+        root.waehle-spiel(i);
+    }
+    public pure function musik-name() -> string {
+        return root.klaenge[0].an ? root.klaenge[0].name : root.klaenge[1].an ? root.klaenge[1].name : root.klaenge[2].an ? root.klaenge[2].name
+            : root.klaenge[3].an ? root.klaenge[3].name : root.klaenge[4].an ? root.klaenge[4].name : root.klaenge[5].name;
+    }
+    public pure function gewaehlt(l: [Wahl]) -> string {
+        return l[0].an ? l[0].text : l[1].an ? l[1].text : l[2].an ? l[2].text : l[3].an ? l[3].text : l[4].text;
+    }
+}

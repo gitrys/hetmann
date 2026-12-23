@@ -1,0 +1,473 @@
+import { App, Wahl, Klang, ExtraZeile, ModZeile } from "app.slint";
+import { Stil } from "stil.slint";
+
+export component T inherits Text {
+    color: Stil.tinte;
+    font-size: Stil.text;
+    font-family: Stil.schrift;
+    vertical-alignment: center;
+}
+
+export component Info inherits T {
+    color: Stil.matt;
+    font-size: Stil.klein;
+    wrap: word-wrap;
+}
+
+// Anklickbare Fläche, auch mit Tab und Leertaste
+export component Klick {
+    in property <bool> aktiv: true;
+    in property <string> name;
+    in property <bool> schalter;            // hat einen Zustand: an oder aus
+    in property <bool> an;
+    out property <bool> drauf: ta.has-hover && aktiv;
+    callback geklickt();
+    accessible-role: button;
+    accessible-label: name;
+    accessible-checkable: schalter;
+    accessible-checked: an;
+    accessible-enabled: aktiv;
+    accessible-action-default => { if (aktiv) { geklickt(); } }
+    ta := TouchArea {
+        enabled: root.aktiv;
+        mouse-cursor: root.aktiv ? pointer : default;
+        clicked => { root.geklickt(); }
+    }
+    fs := FocusScope {
+        width: 0px; height: 0px;
+        enabled: root.aktiv;
+        key-pressed(e) => {
+            if (e.text == Key.Return || e.text == Key.Space) { root.geklickt(); return accept; }
+            return reject;
+        }
+    }
+    @children
+    if fs.has-focus: Rectangle { x: -3px; y: 0px; width: parent.width + 6px; border-width: 1px; border-color: Stil.akzent; }
+}
+
+// Text, der fett werden kann, ohne dass daneben etwas verrutscht
+export component FettText {
+    in property <string> text;
+    in property <bool> fett;
+    in property <color> farbe: Stil.tinte;
+    in property <length> groesse: Stil.text;
+    horizontal-stretch: 0;
+    preferred-width: max(breit.preferred-width, duenn.preferred-width);
+    min-width: self.preferred-width;
+    preferred-height: breit.preferred-height;
+    breit := T { visible: root.fett; text: root.text; font-weight: Stil.fett; color: root.farbe; font-size: root.groesse; }
+    duenn := T { visible: !root.fett; text: root.text; color: root.farbe; font-size: root.groesse; }
+}
+
+export component Marke {
+    in property <bool> rund;
+    in property <bool> an;
+    in property <bool> aus;
+    in property <color> farbe: Stil.tinte;
+    width: 16px; height: 16px;
+    Image { source: root.rund && !Stil.brief ? @image-url("bilder/kreis.svg") : @image-url("bilder/kasten.svg"); colorize: root.farbe; }
+    if root.an: Image {
+        source: Stil.brief ? @image-url("bilder/kreuz.svg") : root.rund ? @image-url("bilder/punkt.svg") : @image-url("bilder/haken.svg");
+        colorize: root.aus ? Stil.aus : Stil.brief ? Stil.akzent : root.farbe;
+    }
+}
+
+export component Pfeil {
+    in property <bool> offen;
+    in property <angle> drehung: offen ? 180deg : 0deg;
+    in property <color> farbe: Stil.matt;
+    width: 14px; height: 14px;
+    Image { width: 14px; height: 14px; source: @image-url("bilder/pfeil.svg"); colorize: root.farbe; transform-rotation: root.drehung; }
+}
+
+export component Verweis inherits Klick {
+    in property <string> text;
+    in property <color> farbe: Stil.tinte;
+    in property <length> groesse: Stil.klein;
+    in property <TextHorizontalAlignment> seite: left;
+    name: text;
+    horizontal-stretch: 0;
+    preferred-width: t.preferred-width;
+    min-width: t.preferred-width;
+    min-height: 28px;
+    t := T { width: 100%; text: root.text; color: root.farbe; font-size: root.groesse; horizontal-alignment: root.seite; }
+    Rectangle {
+        x: root.seite == TextHorizontalAlignment.right ? parent.width - self.width : 0px;
+        y: parent.height / 2 + root.groesse * 0.56;
+        width: t.preferred-width; height: 1px;
+        background: root.drauf ? root.farbe : root.farbe.with-alpha(55%);
+    }
+}
+
+export component Option inherits Klick {
+    in property <Wahl> w;
+    in property <bool> rund: true;
+    aktiv: !w.aus;
+    name: w.text;
+    an: w.an;
+    accessible-role: checkbox; schalter: true;
+    height: Stil.zeile;
+    horizontal-stretch: 0;
+    property <color> farbe: root.drauf ? Stil.tinte : Stil.farbe-von(w.an, w.aus || w.grau);
+    HorizontalLayout {
+        spacing: Stil.einzug - 16px;
+        VerticalLayout { alignment: center; Marke { rund: root.rund; an: w.an; aus: w.aus; farbe: root.farbe; } }
+        T { text: w.text; color: root.farbe; }
+    }
+}
+
+// Spalte, die bei Bedarf rollt. Der Platz für die Leiste ist immer frei.
+export component Spalte {
+    vertical-stretch: 1;
+    min-height: 60px;
+    horizontal-stretch: 1;
+    min-width: 0px;
+    preferred-width: 0px;
+    property <length> mehr: max(0px, inhalt.preferred-height - f.height);
+    f := Flickable {
+        x: 0px;
+        width: parent.width - 14px;
+        interactive: false;
+        content-width: self.width;
+        content-height: max(self.height, inhalt.preferred-height);
+        inhalt := VerticalLayout { width: f.width; alignment: start; @children }
+    }
+    if root.mehr > 0px: Rectangle {
+        x: parent.width - 8px; width: 8px;
+        ziehen := TouchArea {
+            property <length> anfang;
+            pointer-event(e) => { if (e.kind == PointerEventKind.down) { self.anfang = f.content-y; } }
+            moved => { f.content-y = clamp(self.anfang - (self.mouse-y - self.pressed-y) * f.content-height / f.height, -root.mehr, 0px); }
+        }
+        Rectangle {
+            x: 2px; width: 5px; border-radius: 2.5px;
+            height: max(30px, f.height * f.height / f.content-height);
+            y: (f.height - self.height) * (-f.content-y / root.mehr);
+            background: Stil.matt.with-alpha(ziehen.has-hover || ziehen.pressed ? 90% : 50%);
+        }
+    }
+}
+
+export component Gruppe {
+    in property <string> titel;
+    in property <string> verweis;
+    callback verweis-geklickt();
+    VerticalLayout {
+        padding-bottom: Stil.brief ? 14px : 24px;
+        HorizontalLayout {
+            spacing: 12px;
+            T { text: root.titel; font-weight: Stil.fett; font-size: Stil.brief ? 19px : 17px; height: 30px; horizontal-stretch: 1; }
+            if root.verweis != "": Verweis { text: root.verweis; geklickt => { root.verweis-geklickt(); } }
+        }
+        Rectangle { height: 1px; background: Stil.linie; }
+        Rectangle { height: Stil.brief ? 3px : 6px; }
+        @children
+    }
+}
+
+component Ueberschrift inherits HorizontalLayout {
+    in property <string> text;
+    in property <string> rechts;
+    in property <bool> aus;
+    padding-top: Stil.brief ? 3px : 8px;
+    T { text: root.text; color: Stil.matt; horizontal-stretch: 1; }
+    T { text: root.rechts; color: root.aus ? Stil.aus : Stil.tinte; }
+}
+
+export component Lautstaerke {
+    height: Stil.zeile;
+    min-width: 120px;
+    property <bool> aus: App.lautstaerke-aus;
+    accessible-role: slider;
+    accessible-label: "Lautstärke der Soundeffekte";
+    accessible-value: App.lautstaerke;
+    function setze(x: length) {
+        App.setze-lautstaerke(clamp(round((10 + 90 * (x / (root.width - 16px))) / 5) * 5, 10, 100));
+    }
+    opacity: aus ? 0.45 : 1;
+    ta := TouchArea {
+        enabled: !root.aus;
+        mouse-cursor: root.aus ? default : pointer;
+        pointer-event(e) => { if (e.kind == PointerEventKind.down) { root.setze(self.mouse-x - 8px); } }
+        moved => { if (self.pressed) { root.setze(self.mouse-x - 8px); } }
+    }
+    fs := FocusScope {
+        width: 0px; height: 0px;
+        enabled: !root.aus;
+        key-pressed(e) => {
+            if (e.text == Key.LeftArrow) { App.setze-lautstaerke(max(10, App.lautstaerke - 5)); return accept; }
+            if (e.text == Key.RightArrow) { App.setze-lautstaerke(min(100, App.lautstaerke + 5)); return accept; }
+            return reject;
+        }
+    }
+    Rectangle { x: 0px; height: 4px; border-radius: 2px; background: Stil.rand; }
+    Rectangle { x: 0px; height: 4px; border-radius: 2px; background: Stil.akzent; width: knopf.x + 8px; }
+    knopf := Rectangle {
+        x: (parent.width - 16px) * clamp((App.lautstaerke - 10) / 90, 0, 1);
+        width: 16px; height: 16px; border-radius: 8px;
+        background: Stil.akzent;
+        border-width: fs.has-focus ? 2px : 0px; border-color: Stil.matt;
+    }
+}
+
+component PfadZeile {
+    in property <string> wert;
+    in property <string> knopf;
+    in property <bool> aus;
+    callback geklickt();
+    height: 34px;
+    HorizontalLayout {
+        spacing: 12px;
+        Rectangle {
+            horizontal-stretch: 1; min-width: 40px;
+            T { x: 0px; width: 100%; text: root.wert; color: root.aus ? Stil.aus : Stil.tinte; overflow: elide; font-size: Stil.klein; }
+            Rectangle { y: parent.height - 5px; height: 1px; background: Stil.rand; }
+        }
+        if root.knopf != "": Verweis { width: 78px; seite: right; text: root.knopf; aktiv: !root.aus; farbe: root.aus ? Stil.aus : Stil.tinte; geklickt => { root.geklickt(); } }
+    }
+}
+
+export component KlangListe {
+    VerticalLayout {
+        for k[i] in App.klaenge: VerticalLayout {
+            property <color> farbe: k.aus || !k.bereit ? Stil.aus : k.an || Stil.brief ? Stil.tinte : Stil.matt;
+            HorizontalLayout {
+                height: Stil.zeile;
+                Klick {
+                    width: Stil.einzug;
+                    aktiv: !k.aus && k.bereit; name: k.name; accessible-role: radio-button; schalter: true; an: k.an;
+                    geklickt => { App.waehle-klang(i); }
+                    Marke { x: 0px; rund: true; an: k.an; aus: k.aus; farbe: farbe; }
+                }
+                Klick {
+                    aktiv: k.hat-wege || !k.aus;
+                    name: k.name;
+                    // Erst auswählen, was geht. Fehlt etwas oder ist es schon gewählt, geht es um die Ordner darunter.
+                    geklickt => { if (k.bereit && !k.an && !k.aus) { App.waehle-klang(i); } else if (k.hat-wege) { App.klappe-klang(i); } }
+                    HorizontalLayout {
+                        spacing: 10px;
+                        T { text: k.name; color: farbe; horizontal-stretch: 1; }
+                        T { text: k.fehlt; color: Stil.matt; font-size: Stil.klein; }
+                        VerticalLayout { width: 14px; alignment: center; if k.hat-wege: Pfeil { offen: k.offen; } }
+                    }
+                }
+            }
+            if k.offen: VerticalLayout {
+                padding-left: Stil.einzug; padding-bottom: 10px;
+                for w[j] in k.wege: VerticalLayout {
+                    T { text: w.name; color: Stil.matt; font-size: Stil.klein; }
+                    PfadZeile { wert: w.wert; knopf: w.knopf; aus: w.aus; geklickt => { App.klick-weg(i, j); } }
+                }
+                if k.hinweis != "": Info { text: k.hinweis; }
+            }
+        }
+    }
+}
+
+export component ExtrasListe {
+    VerticalLayout {
+        for e[i] in App.extras: VerticalLayout {
+            property <color> farbe: Stil.farbe-von(e.an || !e.haken, e.aus);
+            HorizontalLayout {
+                height: Stil.zeile;
+                if e.haken: Klick {
+                    width: Stil.einzug;
+                    aktiv: !e.aus; name: e.name; accessible-role: checkbox; schalter: true; an: e.an;
+                    geklickt => { App.klick-extra(i); }
+                    Marke { x: 0px; an: e.an; aus: e.aus; farbe: farbe; }
+                }
+                Klick {
+                    name: e.name + ", Erklärung";
+                    geklickt => { App.klappe-extra(i); }
+                    HorizontalLayout {
+                        spacing: 12px;
+                        T { text: e.name; color: farbe; horizontal-stretch: 1; overflow: elide; min-width: 40px; }
+                        VerticalLayout { alignment: center; Pfeil { offen: e.offen; } }
+                    }
+                }
+            }
+            if e.offen: VerticalLayout {
+                padding-left: e.haken ? Stil.einzug : 0px; padding-bottom: 10px;
+                Info { text: e.info; }
+            }
+            if e.auswahl: HorizontalLayout {
+                height: 34px; spacing: 16px; alignment: start;
+                for w[j] in e.werte: Klick {
+                    aktiv: !w.aus; name: w.text; accessible-role: radio-button; schalter: true; an: w.an;
+                    geklickt => { App.waehle-extra-wert(i, j); }
+                    VerticalLayout {
+                        T { text: w.text; color: Stil.farbe-von(w.an, w.aus); vertical-stretch: 1; }
+                        Rectangle { height: 2px; background: w.an ? (w.aus ? Stil.aus : Stil.akzent) : transparent; }
+                    }
+                }
+            }
+            if e.pfad: PfadZeile { wert: e.wert; knopf: e.knopf; aus: e.aus; geklickt => { App.klick-extra(i); } }
+        }
+        if App.extras.length == 0: Info { text: "Diese Fassung des Spiels bringt keine Extras mit."; }
+    }
+}
+
+export component ModsListe {
+    VerticalLayout {
+        for m[i] in App.mods: VerticalLayout {
+            HorizontalLayout {
+                height: Stil.zeile;
+                Klick {
+                    width: Stil.einzug;
+                    aktiv: !m.aus; name: m.name; accessible-role: checkbox; schalter: true; an: m.an;
+                    geklickt => { App.klick-mod(i); }
+                    Marke { x: 0px; an: m.an; aus: m.aus; farbe: Stil.farbe-von(m.an, m.aus); }
+                }
+                Klick {
+                    name: m.name + ", Erklärung";
+                    geklickt => { App.klappe-mod(i); }
+                    HorizontalLayout {
+                        spacing: 12px;
+                        T { text: m.name; color: Stil.farbe-von(m.an, m.aus); horizontal-stretch: 1; overflow: elide; min-width: 40px; }
+                        VerticalLayout { alignment: center; Pfeil { offen: m.offen; } }
+                    }
+                }
+                Rectangle { width: 10px; }
+                Klick {
+                    width: 26px; aktiv: !m.erste; name: m.name + " nach oben"; geklickt => { App.schiebe-mod(i, -1); }
+                    Image { width: 14px; height: 14px; source: @image-url("bilder/hoch.svg"); colorize: m.erste ? Stil.rand : Stil.tinte; }
+                }
+                Klick {
+                    width: 26px; aktiv: !m.letzte; name: m.name + " nach unten"; geklickt => { App.schiebe-mod(i, 1); }
+                    Image { width: 14px; height: 14px; source: @image-url("bilder/runter.svg"); colorize: m.letzte ? Stil.rand : Stil.tinte; }
+                }
+            }
+            // Die Statuszeile ist immer da, damit beim Ankreuzen nichts springt
+            HorizontalLayout {
+                padding-left: Stil.einzug; height: 22px;
+                T { text: m.status; font-size: Stil.klein; color: m.warnung ? Stil.warnung : Stil.matt; vertical-alignment: top; overflow: elide; }
+            }
+            if m.offen: VerticalLayout {
+                padding-left: Stil.einzug; padding-bottom: 10px; spacing: 4px;
+                Info { text: m.info; }
+                if m.konflikte != "": Info { text: "Mögliche Konflikte: " + m.konflikte; }
+            }
+        }
+        if App.mods.length == 0: Info { text: "Noch keine Mods. Jede Mod ist ein eigener Ordner im Mods-Ordner."; }
+        if App.mods.length > 1: Info { text: "Überschneiden sich zwei Mods, gewinnt die obere."; }
+    }
+}
+
+// ------------------------------------------------ Gruppen für Drei Tafeln und Heldenbrief
+
+export component GruppeVersion inherits Gruppe {
+    titel: "Grundversion";
+    for w[i] in App.stufen: HorizontalLayout { alignment: start; Option { w: w; geklickt => { App.waehle-stufe(i); } } }
+}
+
+export component GruppeBild inherits Gruppe {
+    titel: "Bild";
+    Ueberschrift { text: "Fenster"; }
+    HorizontalLayout { alignment: start; spacing: 11px; for w[i] in App.fenster: Option { w: w; geklickt => { App.waehle-fenster(i); } } }
+    Ueberschrift { text: "Skalierung"; }
+    HorizontalLayout { alignment: start; spacing: 18px; for w[i] in App.skalierung: Option { w: w; geklickt => { App.waehle-skalierung(i); } } }
+}
+
+export component GruppeStart inherits Gruppe {
+    titel: "Beim Start";
+    HorizontalLayout { alignment: start; Option { rund: false; w: App.intro; geklickt => { App.klick-intro(); } } }
+    HorizontalLayout { alignment: start; Option { rund: false; w: App.probenlog; geklickt => { App.klick-probenlog(); } } }
+}
+
+export component GruppeKlang inherits Gruppe {
+    titel: "Klang";
+    if App.hat-lautstaerke: VerticalLayout {
+        Ueberschrift { text: "Soundeffekte"; rechts: App.lautstaerke + " %"; aus: App.lautstaerke-aus; }
+        Lautstaerke { }
+    }
+    Ueberschrift { text: "Musik"; }
+    KlangListe { }
+}
+
+export component GruppeExtras inherits Gruppe {
+    titel: "Extras";
+    verweis: App.extras.length == 0 ? "" : App.extras-alle-offen ? "Alle zuklappen" : "Alle aufklappen";
+    verweis-geklickt => { App.klappe-alle-extras(); }
+    ExtrasListe { }
+}
+
+export component GruppeMods inherits Gruppe {
+    titel: "Mods";
+    verweis: "Ordner öffnen";
+    verweis-geklickt => { App.oeffne-mods-ordner(); }
+    ModsListe { }
+}
+
+// ------------------------------------------------ Starten
+
+export component Startarten {
+    in property <length> feld: 0px;     // 0 = Breite aufteilen
+    min-height: 56px;
+    Rectangle { border-width: 1px; border-color: Stil.rand; }
+    HorizontalLayout {
+        padding: 1px;
+        for a[i] in App.arten: kl := Klick {
+            horizontal-stretch: 1;
+            min-width: root.feld;
+            name: a.text; accessible-role: radio-button; schalter: true; an: a.an;
+            geklickt => { App.waehle-art(i); }
+            Rectangle { background: a.an ? Stil.gewaehlt : kl.drauf ? Stil.rand.with-alpha(30%) : transparent; }
+            VerticalLayout {
+                alignment: center;
+                T { text: a.text; horizontal-alignment: center; color: a.an ? (Stil.brief ? white : Stil.tinte) : Stil.brief ? Stil.tinte : Stil.matt; }
+                if a.kurz != "": T { text: a.kurz; font-size: 13px; horizontal-alignment: center; color: a.an ? (Stil.brief ? white : Stil.tinte) : Stil.matt; }
+            }
+        }
+    }
+}
+
+export component Hauptknopf inherits Klick {
+    in property <string> text;
+    in property <length> groesse: Stil.d == 1 ? 19px : 23px;
+    name: text;
+    min-height: 56px;
+    min-width: t.preferred-width + 64px;
+    Rectangle { background: root.drauf ? Stil.akzent.mix(Stil.d == 1 ? #c8ccd0 : white, 86%) : Stil.akzent; opacity: root.aktiv ? 1 : 0.4; }
+    t := T { width: 100%; text: root.text; horizontal-alignment: center; font-weight: Stil.fett; font-size: root.groesse; color: Stil.akzent-tinte; }
+}
+
+export component Spielknopf inherits Hauptknopf {
+    text: App.spielen-text;
+    aktiv: !App.spielen-aus;
+    geklickt => { App.spielen(); }
+}
+
+export component Starthinweis inherits T {
+    text: App.art-hinweis;
+    color: Stil.matt;
+    font-size: Stil.klein;
+    vertical-alignment: top;
+    overflow: elide;
+}
+
+export component Radknopf inherits Klick {
+    name: "Optionen des Starters";
+    height: 44px;
+    horizontal-stretch: 0;
+    geklickt => { App.rad = true; }
+    HorizontalLayout {
+        spacing: 8px;
+        VerticalLayout { alignment: center; Image { width: 20px; height: 20px; source: @image-url("bilder/rad.svg"); colorize: Stil.tinte; } }
+        T { text: "Starter"; }
+    }
+}
+
+// Bild, das die Fläche füllt. px und py sagen, welcher Teil zu sehen bleibt (0 = links/oben, 1 = rechts/unten)
+export component Bild inherits Rectangle {
+    in property <image> quelle;
+    in property <float> px: 0.5;
+    in property <float> py: 0.5;
+    property <float> f: max(root.width / 1px / max(quelle.width, 1), root.height / 1px / max(quelle.height, 1));
+    clip: true;
+    Image {
+        source: root.quelle;
+        width: quelle.width * f * 1px; height: quelle.height * f * 1px;
+        x: (root.width - self.width) * px; y: (root.height - self.height) * py;
+        image-fit: fill;
+    }
+}

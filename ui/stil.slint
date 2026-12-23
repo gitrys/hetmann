@@ -1,0 +1,42 @@
+import "./schriften/Spectral-Regular.ttf";
+import "./schriften/Spectral-Medium.ttf";
+import "./schriften/Spectral-SemiBold.ttf";
+import "./schriften/LibreFranklin-Regular.ttf";
+import "./schriften/LibreFranklin-SemiBold.ttf";
+import "./schriften/Marcellus-Regular.ttf";
+import "./schriften/OldStandard-Regular.ttf";
+import "./schriften/OldStandard-Bold.ttf";
+import "./schriften/IMFePIsc28P.ttf";
+import { App } from "app.slint";
+
+// Farben und Schriften der drei Designs. Reihenfolge überall: Gemälde, Drei Tafeln, Heldenbrief
+export global Stil {
+    out property <int> d: App.design;
+    out property <bool> brief: d == 2;
+    out property <string> schrift: d == 0 ? "Spectral" : d == 1 ? "Libre Franklin" : "Old Standard TT";
+    out property <string> titel: d == 0 ? "Spectral" : d == 1 ? "Marcellus" : "IM FELL DW Pica SC";
+    out property <int> titel-staerke: d == 0 ? 500 : 400;
+    out property <int> fett: brief ? 700 : 600;
+    out property <length> text: d == 1 ? 16px : 18px;
+    out property <length> klein: d == 1 ? 14px : 16px;
+    out property <length> zeile: d == 0 ? 38px : d == 1 ? 36px : 31px;
+    out property <length> einzug: 28px;
+
+    out property <color> grund: d == 0 ? #121315 : d == 1 ? #101214 : #e4e3de;
+    out property <color> tafel: d == 0 ? #17181b : d == 1 ? #15181b : #efeeea;
+    out property <color> tinte: d == 0 ? #f1ede4 : d == 1 ? #ffffff : #1c1a18;
+    out property <color> matt: d == 0 ? #b9b7b1 : d == 1 ? #b5b9bb : #57534d;
+    out property <color> aus: d == 0 ? #85837e : d == 1 ? #7f8588 : #7d7972;
+    out property <color> rand: d == 0 ? #4a4c51 : d == 1 ? #4c5357 : #8a867f;
+    out property <color> linie: d == 0 ? #34363a : d == 1 ? #454b4f : #1c1a18;
+    out property <color> akzent: d == 0 ? #c9a56a : d == 1 ? #ffffff : #7a1f1a;
+    out property <color> akzent-tinte: d == 0 ? #15120c : d == 1 ? #101214 : #ffffff;
+    out property <color> gewaehlt: d == 2 ? #1c1a18 : #363a3f;
+    out property <color> warnung: d == 2 ? #8a4a00 : #e0a95a;
+
+    out property <[image]> bilder: [@image-url("bilder/teil1.jpg"), @image-url("bilder/teil2.jpg"), @image-url("bilder/teil3.jpg")];
+
+    public pure function farbe-von(an: bool, grau: bool) -> color {
+        return grau ? root.aus : an || root.brief ? root.tinte : root.matt;
+    }
+}

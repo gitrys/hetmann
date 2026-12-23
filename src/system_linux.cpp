@@ -1,0 +1,113 @@
+// Linux (und in Grundzügen macOS). Noch wenig erprobt, siehe README.
+#include "system.h"
+#include <cstdio>
+#include <cstdlib>
+#include <fcntl.h>
+#include <sys/wait.h>
+#include <unistd.h>
+
+extern char **environ;
+
+namespace {
+
+class UnixProzess : public system_::Prozess {
+public:
+    explicit UnixProzess(pid_t p) : p(p) {}
+    std::optional<int> beendet(int warte_ms) override {
+        for (int t = 0; !code; t += 20) {
+            int s = 0;
+            if (waitpid(p, &s, WNOHANG) == p) code = WIFEXITED(s) ? WEXITSTATUS(s) : 128;
+            else if (t >= warte_ms) break;
+            else usleep(20000);
+        }
+        return code;
+    }
+private:
+    pid_t p;
+    std::optional<int> code;
+};
+
+std::optional<fs::path> frage(const std::vector<std::string> &argumente) {
+    int rohr[2];
+    if (pipe(rohr) != 0) return {};
+    pid_t p = fork();
+    if (p == 0) {
+        dup2(rohr[1], 1);
+        close(rohr[0]);
+        std::vector<char *> a;
+        for (auto &x : argumente) a.push_back(const_cast<char *>(x.c_str()));
+        a.push_back(nullptr);
+        execvp(a[0], a.data());
+        _exit(127);
+    }
+    close(rohr[1]);
+    std::string r;
+    char buf[512];
+    for (ssize_t n; (n = read(rohr[0], buf, sizeof buf)) > 0;) r.append(buf, n);
+    close(rohr[0]);
+    int s = 0;
+    waitpid(p, &s, 0);
+    while (!r.empty() && r.back() == '\n') r.pop_back();
+    if (r.empty()) return {};
+    return pfad(r);
+}
+
+}
+
+namespace system_ {
+
+fs::path programmordner() {
+    std::error_code ec;
+    fs::path p = fs::read_symlink("/proc/self/exe", ec);
+    return ec ? fs::current_path(ec) : p.parent_path();
+}
+
+fs::path einstellungsordner() {
+    std::string x = umgebung("XDG_CONFIG_HOME");
+    return (x.empty() ? pfad(umgebung("HOME")) / ".config" : pfad(x)) / STARTER_NAME;
+}
+
+std::string umgebung(const char *name) {
+    const char *v = getenv(name);
+    return v ? v : "";
+}
+
+std::unique_ptr<Prozess> starten(const Auftrag &a) {
+    std::error_code ec;
+    if (a.programm.has_parent_path() && !fs::exists(a.programm, ec)) return nullptr;
+    pid_t p = fork();
+    if (p < 0) return nullptr;
+    if (p == 0) {
+        for (auto &[k, v] : a.umgebung) setenv(k.c_str(), v.c_str(), 1);
+        if (!a.arbeitsordner.empty() && chdir(a.arbeitsordner.c_str()) != 0) _exit(126);
+        std::string programm = a.programm.string();
+        std::vector<char *> z{programm.data()};
+        for (auto &x : a.argumente) z.push_back(const_cast<char *>(x.c_str()));
+        z.push_back(nullptr);
+        execvp(z[0], z.data());
+        _exit(127);
+    }
+    return std::make_unique<UnixProzess>(p);
+}
+
+bool oeffnen(const std::string &ziel) {
+    Auftrag a;
+    a.programm = "xdg-open";
+    a.argumente = {ziel};
+    return starten(a) != nullptr;
+}
+
+std::optional<fs::path> ordner_waehlen(const std::string &titel, const fs::path &beginn) {
+    return frage({"zenity", "--file-selection", "--directory", "--title=" + titel, "--filename=" + text(beginn) + "/"});
+}
+std::optional<fs::path> datei_waehlen(const std::string &titel, const std::string &art, const std::string &endung, const fs::path &beginn) {
+    return frage({"zenity", "--file-selection", "--title=" + titel, "--file-filter=" + art + " | *." + endung, "--filename=" + text(beginn) + "/"});
+}
+
+std::vector<fs::path> gog_ordner() { return {pfad(umgebung("HOME")) / "GOG Games"}; }
+bool ist_programmordner(const fs::path &) { return false; }
+std::string dos_pfad(const fs::path &p) { return text(p); }
+int bildschirm_breite() { return 1920; }
+int bildschirm_hoehe() { return 1080; }
+
+}
