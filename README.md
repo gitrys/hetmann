@@ -8,7 +8,7 @@ Er startet die nativen Ports von MiauKuh, unverändert. Der bisherige Starter bl
 ## Schnellstart mit der Fassung von MiauKuh
 
 1. Das Zip von [Releases](https://github.com/gitrys/hetmann/releases) laden und entpacken.
-2. `Hetmann.exe` in den Ordner legen, in dem `NORDLANDTRILOGIE.EXE` liegt.
+2. `Hetmann.exe` und den Ordner `custom` zusammen in den Ordner legen, in dem `NORDLANDTRILOGIE.EXE` liegt.
 3. `Hetmann.exe` starten und auf „Spielen“ klicken.
 
 Mehr ist nicht nötig. Hetmann findet die Spielprogramme in `Schicksalsklinge/Nativ`, `Sternenschweif/Nativ` und `Riva/Nativ`
@@ -16,11 +16,11 @@ und liest die vorhandene `einstellungen.ini` beim ersten Start einmal ein, ohne 
 wo sie auch beim bisherigen Starter liegen. Fehlt ein Spielordner, fragt er danach.
 
 Die Spiele selbst sind nicht dabei. Nötig ist die deutsche Fassung von GOG.
-Die EXE hat kein Windows-Zertifikat, Windows kann beim ersten Start deshalb warnen.
+Die EXEs haben kein Windows-Zertifikat, Windows kann beim ersten Start deshalb warnen.
 
-**Wieder loswerden:** `Hetmann.exe` und `starter.json` löschen.
+**Wieder loswerden:** `Hetmann.exe`, `starter.json` und den Ordner `custom` löschen.
 
-**Stand:** Testfassung. Alle drei Teile starten nativ, geprüft bisher vor allem unter Linux mit Wine.
+**Stand:** Testfassung. Alle drei Teile starten nativ, Teil 1 auch als Custom, geprüft bisher vor allem unter Linux mit Wine.
 DOSBox und Browser sind noch nicht getestet, „Remaster“ ist nur ein Platzhalter.
 
 ## Was er kann
@@ -36,11 +36,18 @@ DOSBox und Browser sind noch nicht getestet, „Remaster“ ist nur ein Platzhal
 
 ## Custom: Extras und Mods für Teil 1
 
-Für Nativ braucht man das nicht. Custom ist eine eigene Fassung der Schicksalsklinge auf Grundlage des Ports von MiauKuh.
-Sie liegt nicht im Zip, ihr Quelltext steht im Branch
-[`custom` von gitrys/schicksalsklinge](https://github.com/gitrys/schicksalsklinge/tree/custom).
-Die fertigen Programme gehören in den Ordner `custom` neben `Hetmann.exe` oder eine Ebene höher.
-Was sie können, liest Hetmann aus einem Kennzeichen in der EXE. Alles andere ist grau.
+Custom ist eine eigene Fassung der Schicksalsklinge auf Grundlage des Ports von MiauKuh. Sie liegt ab 0.2.1 im Zip, im Ordner `custom`,
+als Original, Wichtige Fixes und Alle Fixes. Für Nativ braucht man sie nicht, dafür nimmt Hetmann immer die Programme von MiauKuh.
+Der Quelltext steht im Branch [`custom` von gitrys/schicksalsklinge](https://github.com/gitrys/schicksalsklinge/tree/custom).
+
+Hetmann findet den Ordner neben `Hetmann.exe` oder eine Ebene höher. Was die Programme können, liest er aus einem Kennzeichen in der EXE.
+Alles andere ist grau. Eigene Mods kommen nach `custom/mods`, die Anleitung liegt dort.
+
+**SoundFont** (nicht dabei): eine `.sf2`-Datei besorgen, zum Beispiel [GeneralUser GS](https://www.schristiancollins.com/generaluser).
+Unter „Alle Einstellungen“ bei „Klang“ auf „Datei fehlt“ und dann auf „Wählen …“ klicken, oder sie als `custom/GeneralUser-GS.sf2` ablegen.
+
+**Roland MT-32** (nicht dabei): Dafür braucht es die ROMs des Geräts, `MT32_CONTROL.ROM` und `MT32_PCM.ROM`.
+An derselben Stelle auf „ROMs fehlen“ klicken und ihren Ordner auswählen, oder beide nach `custom/mt32-roms` legen.
 
 ## Übernehmen und anpassen
 
@@ -78,6 +85,9 @@ Gebaut wird unter Linux, auch die Windows-Fassung. Einmalig Slint, danach der St
     ninja -C bau/linux
 
 Die EXE hat 64 Bit und braucht keine weiteren DLLs.
+
+Das Zip zum Weitergeben macht `cmake/paket.sh <Hetmann.exe> <Custom-Ordner> <Ausgabeordner>`. Den Custom-Ordner baut
+`Nativ/tools/bauen_custom.sh` im Branch `custom`. Den Quelltext zu allem legt das Skript selbst dazu.
 
 ## Aufbau
 

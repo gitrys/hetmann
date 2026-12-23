@@ -1,54 +1,91 @@
-Hetmann 0.2.0, Testfassung
+Hetmann 0.2.1, Testfassung
 ==========================
 
 Ein zusätzlicher Starter für die Nordlandtrilogie. Er startet die nativen Ports
-von MiauKuh, unverändert. Der bisherige Starter bleibt, wie er ist.
+von MiauKuh, unverändert. Für Teil 1 liegt außerdem die Custom-Fassung mit
+Extras und Mods bei. Der bisherige Starter bleibt, wie er ist.
 
 
 Ausprobieren
 ------------
 
-1. Hetmann.exe in den Ordner legen, in dem NORDLANDTRILOGIE.EXE liegt.
+1. Hetmann.exe und den Ordner custom zusammen in den Ordner legen, in dem
+   NORDLANDTRILOGIE.EXE liegt.
 2. Hetmann.exe starten und auf "Spielen" klicken.
 
 Eine vorhandene einstellungen.ini liest er beim ersten Start einmal ein und
 ändert sie nicht. Seine eigenen Einstellungen stehen in starter.json daneben.
 Fehlt ein Spielordner, fragt er danach. Nötig ist die deutsche GOG-Fassung.
 
-Die EXE hat kein Windows-Zertifikat. Windows kann deshalb beim ersten Start
-warnen. SHA-256 der EXE steht in PRUEFSUMME.txt.
+Die EXEs haben kein Windows-Zertifikat. Windows kann deshalb beim ersten Start
+warnen. Ihre SHA-256 stehen in PRUEFSUMME.txt.
 
-Wieder loswerden: Hetmann.exe und starter.json löschen.
+Wieder loswerden: Hetmann.exe, starter.json und den Ordner custom löschen.
 
 
 Was wo geht
 -----------
 
-Nativ     startet die EXEs von MiauKuh. Alle drei Teile.
-Custom    nur Teil 1. Startet eine eigene Fassung mit Extras und Mods. Sie ist
-          in diesem Paket nicht enthalten, der Knopf fragt dann nach ihrem Ordner.
+Nativ     startet die EXEs von MiauKuh. Alle drei Teile. Sie sind nicht dabei.
+Custom    nur Teil 1. Startet die Fassung aus dem Ordner custom, wahlweise als
+          Original, Wichtige Fixes oder Alle Fixes, mit Extras und Mods.
+          Skripte in Mods gehen nicht mit "Original".
 DOSBox    für die DOS-Fassungen. Noch nicht getestet.
 Browser   öffnet die Online-Fassungen. Noch nicht getestet.
 Remaster  nur ein Platzhalter.
+
+Nativ und Custom benutzen dieselben Spielstände. Vor dem ersten Start mit einer
+Mod, die den Spielverlauf ändert, sichert Hetmann sie nach
+Spielstand_Sicherungen.
+
+Eigene Mods kommen nach custom\mods, die Anleitung steht dort in LIESMICH.txt.
 
 Oben rechts unter "Starter" gibt es drei Designs und die Größe der Oberfläche.
 Strg mit Plus, Minus und 0 geht auch.
 
 
+SoundFont und Roland MT-32
+--------------------------
+
+Beides geht nur mit Custom, und die Dateien dafür sind nicht dabei.
+
+SoundFont: Eine .sf2-Datei besorgen, zum Beispiel GeneralUser GS von
+S. Christian Collins (https://www.schristiancollins.com/generaluser). In Hetmann
+"Custom" anklicken, dann "Alle Einstellungen", unter "Klang" bei SoundFont auf
+"Datei fehlt" und dann auf "Wählen ..." klicken.
+Oder sie als custom\GeneralUser-GS.sf2 ablegen, dann findet Hetmann sie selbst.
+
+Roland MT-32: Dafür braucht es die ROMs des Geräts, MT32_CONTROL.ROM und
+MT32_PCM.ROM. An derselben Stelle auf "ROMs fehlen" klicken und den Ordner
+wählen, oder beide Dateien nach custom\mt32-roms legen.
+Die ROMs sind geschützt und nie Teil des Pakets.
+
+
 Stand der Tests
 ---------------
 
-Alle drei Teile starten nativ über Hetmann, bisher nur unter Linux mit Wine
-geprüft. Auf echtem Windows wurde er erst wenig benutzt.
+Alle drei Teile starten nativ über Hetmann, ebenso Custom in allen drei
+Grundversionen, bisher vor allem unter Linux mit Wine geprüft. Auf echtem
+Windows wurde er erst wenig benutzt. MT-32 mit echten ROMs ist ungetestet.
 
 
 Quelltext und Lizenz
 --------------------
 
-GPL 3, siehe LICENSE.txt. Projekt: https://github.com/gitrys/hetmann
-Der vollständige Quelltext liegt auch als Zip dabei, die
-Bauanleitung steht darin in README.md. Gebaut wird unter Linux mit CMake,
-MinGW-w64 und Rust, denn die Oberfläche ist mit Slint 1.19.1 gemacht:
+Hetmann und die Custom-Fassung stehen unter der GPL 3, siehe LICENSE.txt.
+Der vollständige Quelltext zu allem liegt als Zip im Ordner Quelltext:
+
+  Hetmann                  auch https://github.com/gitrys/hetmann
+  Schicksalsklinge custom  auch https://github.com/gitrys/schicksalsklinge,
+                           Branch custom, auf Grundlage des Ports von MiauKuh
+  Munt und FluidSynth      stecken unverändert in den Custom-EXEs (LGPL)
+
+Wie man Hetmann baut, steht in seinem README.md, für die Custom-EXEs ist es
+Nativ/tools/bauen_custom.sh. Gebaut wird beides unter Linux. Die Oberfläche von
+Hetmann ist mit Slint 1.19.1 gemacht:
 https://github.com/slint-ui/slint/tree/v1.19.1
-Verwendete Werke anderer: QUELLEN.md und der Ordner lizenzen.
+
+Verwendete Werke anderer: QUELLEN.md und lizenzen für Hetmann, custom\Lizenzen
+für die Custom-Fassung. Die Laufzeit von GCC und mingw-w64 steckt in beiden,
+ihre Texte stehen in lizenzen.
 Die Spiele selbst und ihre Daten sind nicht enthalten.
