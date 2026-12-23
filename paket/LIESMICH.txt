@@ -40,8 +40,9 @@ Spielstand_Sicherungen.
 
 Eigene Mods kommen nach custom\mods, die Anleitung steht dort in LIESMICH.txt.
 
-Oben rechts unter "Starter" gibt es drei Designs und die Größe der Oberfläche.
-Strg mit Plus, Minus und 0 geht auch.
+Was eine Einstellung macht, steht da, wenn die Maus kurz darauf stehen bleibt.
+Die drei Designs stecken oben rechts unter "Starter", dort lässt sich auch
+die Größe der Oberfläche ändern. Strg mit Plus, Minus und 0 geht auch.
 
 
 SoundFont und Roland MT-32
@@ -50,9 +51,9 @@ SoundFont und Roland MT-32
 Beides geht nur mit Custom, und die Dateien dafür sind nicht dabei.
 
 SoundFont: Eine .sf2-Datei besorgen, zum Beispiel GeneralUser GS von
-S. Christian Collins (https://www.schristiancollins.com/generaluser). In Hetmann
-"Custom" anklicken, dann "Alle Einstellungen", unter "Klang" bei SoundFont auf
-"Datei fehlt" und dann auf "Wählen ..." klicken.
+S. Christian Collins (https://www.schristiancollins.com/generaluser, der Link
+steht auch in Hetmann). In Hetmann "Custom" anklicken, unter "Klang" bei
+SoundFont auf "Datei fehlt" und dann auf "Wählen ..." klicken.
 Oder sie als custom\GeneralUser-GS.sf2 ablegen, dann findet Hetmann sie selbst.
 
 Roland MT-32: Dafür braucht es die ROMs des Geräts, MT32_CONTROL.ROM und
