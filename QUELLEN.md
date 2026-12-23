@@ -11,7 +11,7 @@
 
 **Custom-Fassung**, im Paket im Ordner `custom`
 
-- Der Port der Schicksalsklinge von MiauKuh auf Grundlage von Bright-Eyes, GPL 3, mit unseren Extras, Mods und Lua
+- Der Port der Schicksalsklinge von MiauKuh auf Grundlage von Bright-Eyes, GPL 3, mit den Extras, Mods und Lua von Custom
 - Darin Munt, FluidSynth, Lua, DBOPL und stb_vorbis. Fassungen und Lizenztexte stehen in `custom/Lizenzen`, der Quelltext liegt im Paket unter `Quelltext`
 
 **Bilder**, alle gemeinfrei, zugeschnitten und verkleinert

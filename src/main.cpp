@@ -215,7 +215,7 @@ private:
         app_.set_art_hinweis(SharedString(
             nativ ? (s.hat_custom() ? "Startet das Spiel von MiauKuh, unverändert. Extras und Mods gibt es bei Custom." : "Startet das Spiel von MiauKuh direkt auf deinem Rechner.")
             : custom && s.custom.empty() ? "Die Custom-Fassung wurde nicht gefunden. „Spielen“ fragt nach dem Ordner."
-            : custom ? "Startet unsere Fassung mit Extras und Mods. Alle Einstellungen gelten."
+            : custom ? "Startet Custom mit Extras und Mods. Alle Einstellungen gelten."
             : dosbox ? (s.hat_klang() ? "Startet die DOS-Fassung. Klang, Skalierung, Mods und die meisten Extras gelten hier nicht." : "Startet die DOS-Fassung. Die Skalierung gilt hier nicht.")
             : browser ? "Öffnet die Browser-Fassung. Vom Starter gelten hier nur Version und Intro."
             : "Dasselbe Spiel mit neuer Grafik. Diese Fassung gibt es noch nicht."));
@@ -546,7 +546,7 @@ private:
             int i = jetzt_;
             const bool custom = s.wahl.art == Custom;
             melde("Das Spielprogramm fehlt",
-                  "Die Datei „" + s.exe[s.wahl.stufe] + (custom ? "“ unserer Custom-Fassung" : "“ von MiauKuh") + " wurde nicht gefunden. Wähle den Ordner, in dem sie liegt.",
+                  "Die Datei „" + s.exe[s.wahl.stufe] + (custom ? "“ von Custom" : "“ von MiauKuh") + " wurde nicht gefunden. Wähle den Ordner, in dem sie liegt.",
                   "Ordner wählen …", [this, i, custom] {
                       auto p = system_::ordner_waehlen(custom ? "Ordner mit der Custom-Fassung" : "Ordner mit den Programmen von MiauKuh", system_::programmordner());
                       if (!p) return;

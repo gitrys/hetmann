@@ -619,7 +619,7 @@ std::string Kern::programm_gewaehlt(const fs::path &ordner, Spiel &s) {
         return "";
     }
     for (auto &o : orte) if (ist_datei(finde(o, s.exe[Alles])))
-        return custom ? "Dort liegt eine andere Fassung. Für „Custom“ braucht es unsere Custom-EXEs." : "Dort liegt eine Custom-Fassung. „Nativ“ startet nur die EXEs von MiauKuh.";
+        return custom ? "Dort liegt eine andere Fassung. Für „Custom“ braucht es die Custom-EXEs." : "Dort liegt eine Custom-Fassung. „Nativ“ startet nur die EXEs von MiauKuh.";
     return "In diesem Ordner liegt keine " + s.exe[Alles] + ".";
 }
 
