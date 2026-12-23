@@ -45,7 +45,8 @@ geprüft. Auf echtem Windows wurde er erst wenig benutzt.
 Quelltext und Lizenz
 --------------------
 
-GPL 3, siehe LICENSE.txt. Der vollständige Quelltext liegt als Zip dabei, die
+GPL 3, siehe LICENSE.txt. Projekt: https://github.com/gitrys/hetmann
+Der vollständige Quelltext liegt auch als Zip dabei, die
 Bauanleitung steht darin in README.md. Gebaut wird unter Linux mit CMake,
 MinGW-w64 und Rust, denn die Oberfläche ist mit Slint 1.19.1 gemacht:
 https://github.com/slint-ui/slint/tree/v1.19.1

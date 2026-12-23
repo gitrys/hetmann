@@ -1,10 +1,27 @@
 # Hetmann
 
-Ein Starter für die Nordlandtrilogie: *Die Schicksalsklinge*, *Sternenschweif* und *Schatten über Riva*.
-Er startet die nativen Ports von MiauKuh, unsere Custom-Fassung davon, die DOS-Fassungen in DOSBox und die Browser-Fassungen.
-Er läuft neben dem Starter von MiauKuh und ändert nichts an dessen Einstellungen.
+Ein zusätzlicher Starter für die Nordlandtrilogie: *Die Schicksalsklinge*, *Sternenschweif* und *Schatten über Riva*.
+Er startet die nativen Ports von MiauKuh, unverändert. Der bisherige Starter bleibt daneben, wie er ist.
+
+![Hetmann im Design „Drei Tafeln“](paket/hetmann.jpg)
+
+## Schnellstart mit der Fassung von MiauKuh
+
+1. Das Zip von [Releases](https://github.com/gitrys/hetmann/releases) laden und entpacken.
+2. `Hetmann.exe` in den Ordner legen, in dem `NORDLANDTRILOGIE.EXE` liegt.
+3. `Hetmann.exe` starten und auf „Spielen“ klicken.
+
+Mehr ist nicht nötig. Hetmann findet die Spielprogramme in `Schicksalsklinge/Nativ`, `Sternenschweif/Nativ` und `Riva/Nativ`
+und liest die vorhandene `einstellungen.ini` beim ersten Start einmal ein, ohne sie zu ändern. Die Spielstände bleiben dort,
+wo sie auch beim bisherigen Starter liegen. Fehlt ein Spielordner, fragt er danach.
 
 Die Spiele selbst sind nicht dabei. Nötig ist die deutsche Fassung von GOG.
+Die EXE hat kein Windows-Zertifikat, Windows kann beim ersten Start deshalb warnen.
+
+**Wieder loswerden:** `Hetmann.exe` und `starter.json` löschen.
+
+**Stand:** Testfassung. Alle drei Teile starten nativ, geprüft bisher vor allem unter Linux mit Wine.
+DOSBox und Browser sind noch nicht getestet, „Remaster“ ist nur ein Platzhalter.
 
 ## Was er kann
 
@@ -17,14 +34,32 @@ Die Spiele selbst sind nicht dabei. Nötig ist die deutsche Fassung von GOG.
   Mods, die den Spielverlauf ändern, sind gekennzeichnet, und vor dem ersten Start damit sichert er die Spielstände nach `Spielstand_Sicherungen`
 - Die Oberfläche wächst mit dem Fenster oder hat eine feste Größe (Zahnrad oder Strg mit Plus, Minus und 0)
 
-## Ausprobieren
+## Custom: Extras und Mods für Teil 1
 
-`Hetmann.exe` neben die Spielprogramme legen (`SCHICK_PORT_ALLES.EXE` und so weiter) und starten.
-Die Custom-Fassung gehört in den Ordner `custom` daneben oder eine Ebene höher. Sie kommt aus dem Branch `custom`
-von [gitrys/schicksalsklinge](https://github.com/gitrys/schicksalsklinge). Was sie kann, liest der Starter aus einem Kennzeichen in der EXE.
-Liegen die Programme woanders, fragt der Starter beim ersten Spielen nach dem Ordner.
-Beim ersten Start übernimmt er eine vorhandene `einstellungen.ini`. Seine eigenen Einstellungen stehen
-in `starter.json` neben der EXE oder, wenn dort nicht geschrieben werden darf, im Benutzerordner.
+Für Nativ braucht man das nicht. Custom ist eine eigene Fassung der Schicksalsklinge auf Grundlage des Ports von MiauKuh.
+Sie liegt nicht im Zip, ihr Quelltext steht im Branch
+[`custom` von gitrys/schicksalsklinge](https://github.com/gitrys/schicksalsklinge/tree/custom).
+Die fertigen Programme gehören in den Ordner `custom` neben `Hetmann.exe` oder eine Ebene höher.
+Was sie können, liest Hetmann aus einem Kennzeichen in der EXE. Alles andere ist grau.
+
+## Übernehmen und anpassen
+
+Hetmann steht unter der GPL 3. Man darf ihn übernehmen, umbauen und umbenennen, auch als Teil eines anderen Pakets,
+solange Quelltext und Lizenz dabei bleiben. An den Spielen muss dafür nichts geändert werden. Das erwartet er von ihnen:
+
+| Was | Wie | Wo es steht |
+| --- | --- | --- |
+| Programme | `SCHICK_PORT_ORIG.EXE`, `_WICHTIG`, `_ALLES`, ebenso `SCHWEIF_PORT_…` und `RIVA_PORT_…` | `exe` in `daten/spiele.json` |
+| Ordner | neben `Hetmann.exe`, in `<Spiel>/Nativ` oder eine Ebene höher | `programm_ordner` in `daten/spiele.json` |
+| Spieldaten | deutsche GOG-Fassung, geprüft an der MD5 der Original-EXE | `original_md5` in `daten/spiele.json` |
+| Aufruf | `--gamedir`, `--savedir` (nicht bei Teil 2), `--intro` oder `--kein-intro`, `--fenster=`, `--skalierung=`, `--vollbild` | `starte_nativ` in `src/start.cpp` |
+| Umgebung | `DSA_GAMEDIR`, `DSA_GAME_DIR`, `SPIELPFAD`, `DSA_SAVE_DIR`, `DSA_INTRO`, `RIVA_SKIP_INTRO`, `DSA_FENSTER`, `DSA_SKALIERUNG`, `DSA_FULLSCREEN`, `PROBENLOG` | ebenda |
+| nur Teil 1 | `DSA_MUSIC`, `DSA_CUE`, `DSA_WSAD`, `DSA_DREHEN` | ebenda und `daten/spiele.json` |
+
+Das ist derselbe Aufruf wie im Starter von MiauKuh. Ein neuer Dateiname oder Ordner braucht nur eine Zeile in `daten/spiele.json`
+und einen neuen Bau, denn die Datei steckt in der EXE. Der Name des Starters lässt sich beim Bauen mit `-DSTARTER_NAME=…` ändern.
+
+Seine eigenen Einstellungen stehen in `starter.json` neben der EXE oder, wenn dort nicht geschrieben werden darf, im Benutzerordner.
 
 ## Bauen
 
@@ -42,7 +77,7 @@ Gebaut wird unter Linux, auch die Windows-Fassung. Einmalig Slint, danach der St
     cmake -S . -B bau/linux -G Ninja -DCMAKE_PREFIX_PATH=$HOME/slint/linux
     ninja -C bau/linux
 
-Die EXE hat 64 Bit und braucht keine weiteren DLLs. Der Name lässt sich mit `-DSTARTER_NAME=…` ändern.
+Die EXE hat 64 Bit und braucht keine weiteren DLLs.
 
 ## Aufbau
 
