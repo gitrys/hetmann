@@ -4,7 +4,7 @@
 
 - [Slint](https://slint.dev) 1.19.1, hier unter der GPL 3. Die Rust-Bibliotheken darin und ihre Lizenztexte stehen in
   `lizenzen/Slint_Bibliotheken.txt` (erzeugt mit `cmake/lizenzen.py`)
-- [JSON for Modern C++](https://github.com/nlohmann/json) 3.12.0 von Niels Lohmann, MIT-Lizenz (`drittes/json-LICENSE.MIT`)
+- [JSON for Modern C++](https://github.com/nlohmann/json) 3.12.0 von Niels Lohmann, MIT-Lizenz (`drittes/json-LICENSE.MIT`, im Paket unter `lizenzen/`)
 - Laufzeit von GCC (GPL 3 mit GCC Runtime Library Exception) und [mingw-w64](https://www.mingw-w64.org) (ZPL 2.1, winpthreads unter MIT),
   beides fest in der Windows-Fassung, Texte in `lizenzen/`
 - Wie die Ports gestartet werden, stammt aus dem Starter von MiauKuh
@@ -16,7 +16,7 @@
 - `teil3.jpg`: Aert van der Neer, Metropolitan Museum of Art, Objekt 437192
 - `ritter.jpg`: Albrecht Dürer, Ritter, Tod und Teufel, Metropolitan Museum of Art, Objekt 336223, eingefärbt
 
-**Schriften**, alle unter der SIL Open Font License (Texte in `ui/schriften/`)
+**Schriften**, alle unter der SIL Open Font License (Texte in `ui/schriften/`, im Paket unter `lizenzen/`)
 
 - Spectral, Libre Franklin, Marcellus, Old Standard TT, IM FELL DW Pica SC
 - Old Standard TT ist geändert: mehr Zeilenhöhe, damit die Punkte auf Ä, Ö und Ü nicht abgeschnitten werden

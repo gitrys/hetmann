@@ -1,0 +1,53 @@
+Hetmann 0.2.0, Testfassung
+==========================
+
+Ein zusätzlicher Starter für die Nordlandtrilogie. Er startet die nativen Ports
+von MiauKuh, unverändert. Der bisherige Starter bleibt, wie er ist.
+
+
+Ausprobieren
+------------
+
+1. Hetmann.exe in den Ordner legen, in dem NORDLANDTRILOGIE.EXE liegt.
+2. Hetmann.exe starten und auf "Spielen" klicken.
+
+Eine vorhandene einstellungen.ini liest er beim ersten Start einmal ein und
+ändert sie nicht. Seine eigenen Einstellungen stehen in starter.json daneben.
+Fehlt ein Spielordner, fragt er danach. Nötig ist die deutsche GOG-Fassung.
+
+Die EXE hat kein Windows-Zertifikat. Windows kann deshalb beim ersten Start
+warnen. SHA-256 der EXE steht in PRUEFSUMME.txt.
+
+Wieder loswerden: Hetmann.exe und starter.json löschen.
+
+
+Was wo geht
+-----------
+
+Nativ     startet die EXEs von MiauKuh. Alle drei Teile.
+Custom    nur Teil 1. Startet eine eigene Fassung mit Extras und Mods. Sie ist
+          in diesem Paket nicht enthalten, der Knopf fragt dann nach ihrem Ordner.
+DOSBox    für die DOS-Fassungen. Noch nicht getestet.
+Browser   öffnet die Online-Fassungen. Noch nicht getestet.
+Remaster  nur ein Platzhalter.
+
+Oben rechts unter "Starter" gibt es drei Designs und die Größe der Oberfläche.
+Strg mit Plus, Minus und 0 geht auch.
+
+
+Stand der Tests
+---------------
+
+Alle drei Teile starten nativ über Hetmann, bisher nur unter Linux mit Wine
+geprüft. Auf echtem Windows wurde er erst wenig benutzt.
+
+
+Quelltext und Lizenz
+--------------------
+
+GPL 3, siehe LICENSE.txt. Der vollständige Quelltext liegt als Zip dabei, die
+Bauanleitung steht darin in README.md. Gebaut wird unter Linux mit CMake,
+MinGW-w64 und Rust, denn die Oberfläche ist mit Slint 1.19.1 gemacht:
+https://github.com/slint-ui/slint/tree/v1.19.1
+Verwendete Werke anderer: QUELLEN.md und der Ordner lizenzen.
+Die Spiele selbst und ihre Daten sind nicht enthalten.

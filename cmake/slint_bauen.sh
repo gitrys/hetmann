@@ -8,6 +8,7 @@ hier=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "$1"
 ziel=$(cd "$1" && pwd)
 [ -d "$ziel/quelle" ] || git clone --depth 1 --branch v1.19.1 https://github.com/slint-ui/slint "$ziel/quelle"
+cp "$hier/Slint-Cargo.lock" "$ziel/quelle/Cargo.lock"     # dieselben Fassungen der Rust-Bibliotheken wie in der veröffentlichten EXE
 
 optionen=(-G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DSLINT_STYLE=fluent
     -DSLINT_FEATURE_BACKEND_QT=OFF -DSLINT_FEATURE_INTERPRETER=OFF -DSLINT_FEATURE_BACKEND_WINIT=ON
