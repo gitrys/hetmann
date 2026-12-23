@@ -91,7 +91,7 @@ export component Hetmann inherits Window {
                         VerticalLayout { alignment: center; Rahmenknopf { text: "Fertig"; geklickt => { App.rad = false; } } }
                     }
                     T { text: "Aussehen"; font-weight: Stil.fett; height: 42px; }
-                    HorizontalLayout { spacing: 14px; Aussehen { nr: 0; text: "Gemälde"; } Aussehen { nr: 1; text: "Drei Tafeln"; } Aussehen { nr: 2; text: "Heldenbrief"; } }
+                    HorizontalLayout { spacing: 14px; Aussehen { nr: 2; text: "Heldenbrief"; } Aussehen { nr: 0; text: "Gemälde"; } Aussehen { nr: 1; text: "Drei Tafeln"; } }
                     T { text: "Größe der Oberfläche"; font-weight: Stil.fett; height: 42px; vertical-alignment: bottom; }
                     HorizontalLayout { height: 32px; alignment: start; spacing: 20px; for w[i] in App.groessen: Option { height: 32px; w: w; geklickt => { App.waehle-groesse(i); } } }
                     HorizontalLayout {

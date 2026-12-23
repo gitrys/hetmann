@@ -27,13 +27,14 @@ public:
     }
 };
 
-static Wahl wahl(const std::string &text, bool an, bool aus = false, const std::string &kurz = "") {
+static Wahl wahl(const std::string &text, bool an, bool aus = false, const std::string &kurz = "", const std::string &tipp = "") {
     Wahl w;
     w.text = SharedString(text);
     w.kurz = SharedString(kurz.empty() ? text : kurz);
     w.an = an;
     w.aus = aus;
     w.grau = false;
+    w.tipp = SharedString(tipp);
     return w;
 }
 
@@ -172,7 +173,7 @@ private:
         std::vector<Wahl> v{wahl("Das zuletzt gespielte Spiel", kern_.einst.beim_oeffnen == "zuletzt")};
         for (auto &t : kern_.spiele) v.push_back(wahl("Immer „" + t.kurz + "“", kern_.einst.beim_oeffnen == t.id));
         beim_oeffnen_.setze(v);
-        v = {wahl("Automatisch", !kern_.einst.groesse)};
+        v = {wahl("Automatisch", !kern_.einst.groesse, false, "", "Passt sich dem Fenster an. Mit Strg und + oder - geht es auch von Hand, Strg und 0 stellt zurück.")};
         for (int g : GROESSEN) v.push_back(wahl(std::to_string(g) + " %", kern_.einst.groesse == g));
         groessen_.setze(v);
         nach_start_.setze({wahl("Starter offen lassen", !kern_.einst.schliessen), wahl("Starter schließen", kern_.einst.schliessen)});
@@ -194,33 +195,49 @@ private:
             ? "Im Spielordner liegt eine andere Fassung. Nötig ist die deutsche Fassung von GOG."
             : "Der Spielordner fehlt noch. Wähle den Ordner deiner deutschen GOG-Fassung. Danach erscheinen hier die Einstellungen."));
 
-        stufen_.setze({wahl("Original", w.stufe == Original), wahl("Wichtige Fixes", w.stufe == Wichtig), wahl("Alle Fixes", w.stufe == Alles)});
+        stufen_.setze({wahl("Original", w.stufe == Original, false, "", "Das Spiel, wie es damals erschien, mit allen Fehlern."),
+            wahl("Wichtige Fixes", w.stufe == Wichtig, false, "", "Behebt Abstürze und schwere Fehler. Sonst bleibt das Spiel wie im Original."),
+            wahl("Alle Fixes", w.stufe == Alles, false, "", "Alle Fehlerkorrekturen von MiauKuh und ein paar Erleichterungen. Empfohlen.")});
         std::vector<Wahl> f;
-        for (std::string k : FENSTER) f.push_back(wahl(k == "vollbild" ? "Vollbild" : k + "×", w.fenster == k, browser));
+        for (std::string k : FENSTER) f.push_back(wahl(k == "vollbild" ? "Vollbild" : k + "×", w.fenster == k, browser, "",
+            browser ? "Im Browser stellst du das auf der Seite ein." : k == "vollbild" ? "Füllt den ganzen Bildschirm. Alt und Enter schaltet im Spiel um." : "Fenster in " + k + "-facher Originalgröße."));
         fenster_.setze(f);
-        skalierung_.setze({wahl("Füllend", w.skalierung == "fuellend", browser || dosbox), wahl("Ganzzahlig", w.skalierung == "ganzzahlig", browser || dosbox)});
-        app_.set_intro(wahl("Intro abspielen", w.intro, false, "Intro"));
+        const bool fest = browser || dosbox;
+        const std::string nur_port = "Gilt nur bei Nativ" + std::string(s.hat_custom() ? " und Custom." : ".");
+        skalierung_.setze({wahl("Füllend", w.skalierung == "fuellend", fest, "", fest ? nur_port : "Das Bild nutzt den ganzen Platz im Verhältnis 4:3."),
+            wahl("Ganzzahlig", w.skalierung == "ganzzahlig", fest, "", fest ? nur_port : "Vergrößert nur auf ganze Vielfache. Alle Bildpunkte sind gleich breit, dafür kann ein Rand bleiben.")});
+        app_.set_intro(wahl("Intro abspielen", w.intro, false, "Intro", "Zeigt beim Start den Vorspann."));
         const bool kein_log = browser || w.stufe == Original;
-        app_.set_probenlog(wahl("Probenlog anzeigen", w.probenlog && !kein_log, kein_log, "Probenlog"));
+        app_.set_probenlog(wahl("Probenlog anzeigen", w.probenlog && !kein_log, kein_log, "Probenlog",
+            browser ? "Im Browser gibt es dafür einen Knopf auf der Seite." : kein_log ? "Gibt es nur mit Wichtige Fixes und Alle Fixes."
+            : "Zeigt in einem zweiten Fenster jede Probe, die das Spiel würfelt."));
 
         zeige_klang(s, dosbox || browser);
         zeige_extras(s);
         zeige_mods(s);
 
         std::vector<Wahl> arten{wahl("Nativ", nativ), wahl("Custom", custom, !s.hat_custom()), wahl("DOSBox", dosbox), wahl("Browser", browser), wahl("Remaster", w.art == Remaster)};
-        for (Wahl &a : arten) a.kurz = "";      // steht klein darunter
+        for (size_t i = 0; i < arten.size(); ++i) {
+            arten[i].kurz = "";                 // steht klein darunter
+            arten[i].tipp = SharedString(art_text(s, (Startart)i));
+        }
         if (!s.hat_custom()) arten[Custom].kurz = "nur Teil 1";
         arten[Remaster].kurz = "geplant";
         arten_.setze(arten);
-        app_.set_art_hinweis(SharedString(
-            nativ ? (s.hat_custom() ? "Startet das Spiel von MiauKuh, unverändert. Extras und Mods gibt es bei Custom." : "Startet das Spiel von MiauKuh direkt auf deinem Rechner.")
-            : custom && s.custom.empty() ? "Die Custom-Fassung wurde nicht gefunden. „Spielen“ fragt nach dem Ordner."
-            : custom ? "Startet Custom mit Extras und Mods. Alle Einstellungen gelten."
-            : dosbox ? (s.hat_klang() ? "Startet die DOS-Fassung. Klang, Skalierung, Mods und die meisten Extras gelten hier nicht." : "Startet die DOS-Fassung. Die Skalierung gilt hier nicht.")
-            : browser ? "Öffnet die Browser-Fassung. Vom Starter gelten hier nur Version und Intro."
-            : "Dasselbe Spiel mit neuer Grafik. Diese Fassung gibt es noch nicht."));
+        app_.set_art_hinweis(arten[w.art].tipp);
         app_.set_spielen_aus(w.art == Remaster || startet_ || (!eigene_dateien && !browser));
         app_.set_spielen_text(startet_ ? "Startet …" : "Spielen");
+    }
+
+    static std::string art_text(const Spiel &s, Startart art) {
+        switch (art) {
+        case Nativ: return s.hat_custom() ? "Startet das Spiel von MiauKuh, unverändert. Extras und Mods gibt es bei Custom." : "Startet das Spiel von MiauKuh direkt auf deinem Rechner.";
+        case Custom: return !s.hat_custom() ? "Gibt es bisher nur für die Schicksalsklinge." : s.custom.empty() ? "Die Custom-Fassung wurde nicht gefunden. „Spielen“ fragt nach dem Ordner."
+            : "Startet Custom mit Extras und Mods. Alle Einstellungen gelten.";
+        case DOSBox: return s.hat_klang() ? "Startet die DOS-Fassung. Klang, Skalierung, Mods und die meisten Extras gelten hier nicht." : "Startet die DOS-Fassung. Die Skalierung gilt hier nicht.";
+        case Browser: return "Öffnet die Browser-Fassung. Vom Starter gelten hier nur Version und Intro.";
+        default: return "Dasselbe Spiel mit neuer Grafik. Diese Fassung gibt es noch nicht.";
+        }
     }
 
     void zeige_klang(const Spiel &s, bool aus) {
@@ -228,10 +245,19 @@ private:
         const Extra *laut = s.extra("effekte_lautstaerke");
         app_.set_hat_lautstaerke(laut != nullptr);
         app_.set_lautstaerke_aus(!laut || !extra_gilt(s, *laut));
+        app_.set_lautstaerke_tipp(SharedString(laut && extra_gilt(s, *laut)
+            ? "So laut sind die Soundeffekte im Vergleich zur Musik. F11 und F12 ändern im Spiel beides zusammen."
+            : "Gibt es nur bei Custom. Bei Nativ ist die Lautstärke der Soundeffekte fest."));
         app_.set_lautstaerke(laut ? atoi(extra_wert(s, *laut).c_str()) : 100);
 
-        struct Name { const char *lang, *kurz; };
-        static const Name NAMEN[] = {{"Aus", "Aus"}, {"AdLib", "AdLib"}, {"Windows-Synthesizer", "Windows"}, {"CD-Audio", "CD"}, {"SoundFont", "SoundFont"}, {"Roland MT-32", "MT-32"}};
+        struct Name { const char *lang, *kurz, *tipp; };
+        static const Name NAMEN[] = {
+            {"Aus", "Aus", "Keine Musik."},
+            {"AdLib", "AdLib", "Die Musik, wie sie 1992 mit einer AdLib-Karte klang."},
+            {"Windows-Synthesizer", "Windows", "Spielt die Musik mit dem Synthesizer, der in Windows steckt."},
+            {"CD-Audio", "CD", "Die Musik der CD-Fassung. Dafür braucht es die CUE-Datei der CD oder die Musik im Spielordner."},
+            {"SoundFont", "SoundFont", "Spielt die Musik mit den Instrumenten aus einer SoundFont-Datei (.sf2). Gibt es nur bei Custom."},
+            {"Roland MT-32", "MT-32", "Bildet das Gerät nach, für das die Musik geschrieben wurde. Dafür braucht es dessen ROM-Dateien. Gibt es nur bei Custom."}};
         std::vector<Klang> zeilen;
         wege_.clear();
         const std::string gewaehlt = klang(s);
@@ -240,6 +266,8 @@ private:
             Klang z{};
             z.name = SharedString(NAMEN[i].lang);
             z.kurz = SharedString(NAMEN[i].kurz);
+            z.tipp = SharedString(NAMEN[i].tipp);
+            if (k == "soundfont") z.link = "GeneralUser GS von S. Christian Collins holen";
             z.bereit = klang_bereit(s, k);
             z.an = gewaehlt == k;
             z.aus = aus || !klang_vorhanden(s, k);
@@ -290,6 +318,12 @@ private:
         return true;
     }
 
+    static std::string warum_aus(const Spiel &s, const Extra &x) {
+        if (x.nicht_bei_original && s.wahl.stufe == Original) return "Gibt es nur mit Wichtige Fixes und Alle Fixes.";
+        if (x.fest) return "Gilt bei dieser Startart nicht.";
+        return s.custom_gilt() ? "Die gefundene Custom-Fassung kennt das nicht." : "Gibt es nur bei Custom.";
+    }
+
     void zeige_extras(const Spiel &s) {
         extras_.clear();
         std::vector<ExtraZeile> zeilen;
@@ -315,6 +349,8 @@ private:
                 z.hinweis = SharedString(d->hinweis.empty() ? "Dafür brauchst du: " + d->name + "." : d->hinweis);
             }
             z.offen = offen_.count("x:" + x.id);
+            // Aufgeklappt steht alles schon da
+            if (!z.offen) z.tipp = SharedString(x.beschreibung + (z.aus ? "\n" + warum_aus(s, x) : z.datei_fehlt ? "\nDafür fehlt noch eine Datei. Klapp den Eintrag auf, um sie zu wählen." : ""));
             std::vector<Wahl> werte;
             for (auto &w : x.werte) werte.push_back(wahl(w.name, w.wert == wert, z.aus || !wert_verfuegbar(s, w)));
             auto alt = extra_zeilen_.modell->row_data(zeilen.size());
@@ -360,6 +396,7 @@ private:
             z.aus = !gilt || (stand == ModStand::Gesperrt && !gewaehlt);
             z.an = gewaehlt && gilt;
             z.offen = offen_.count("m:" + id);
+            if (!z.offen) z.tipp = SharedString(m.beschreibung + (z.verlauf ? "\nÄndert den Spielverlauf." : "") + (aus ? "\nMods gibt es nur bei Custom." : ""));
             z.erste = zeilen.empty();
             z.letzte = zeilen.size() + 1 == s.wahl.mods.size();
             an += gilt && gewaehlt && stand != ModStand::Gesperrt;
@@ -431,6 +468,7 @@ private:
             zeige();
         });
         app_.on_klick_weg([this](int i, int j) { klick_weg(KLAENGE[i], wege_[i][j]); });
+        app_.on_oeffne_link([](int) { system_::oeffnen("https://www.schristiancollins.com/generaluser"); });
         app_.on_setze_lautstaerke([this](int n) {
             if (const Extra *x = spiel().extra("effekte_lautstaerke")) setze_extra(spiel(), *x, std::to_string(n));
             geaendert();

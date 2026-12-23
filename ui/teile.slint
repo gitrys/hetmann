@@ -14,16 +14,31 @@ export component Info inherits T {
     wrap: word-wrap;
 }
 
+// Erklärung, die beim Verweilen mit der Maus erscheint. Liegt über allem und verschiebt nichts.
+component Tippfeld inherits Rectangle {
+    in property <string> text;
+    property <length> breite: min(360px, mass.preferred-width + 25px);
+    preferred-width: breite;                    // danach richtet sich das Feld von Slint darunter
+    preferred-height: t.preferred-height + 17px;
+    background: Stil.tafel;
+    border-width: 1px;
+    border-color: Stil.rand;
+    mass := T { visible: false; width: 0px; height: 0px; text: root.text; font-size: Stil.klein; }
+    t := T { x: 12px; y: 8px; width: root.breite - 24px; text: root.text; font-size: Stil.klein; wrap: word-wrap; vertical-alignment: top; }
+}
+
 // Anklickbare Fläche, auch mit Tab und Leertaste
 export component Klick {
     in property <bool> aktiv: true;
     in property <string> name;
+    in property <string> tipp;              // Erklärung beim Verweilen, auch wenn nicht aktiv
     in property <bool> schalter;            // hat einen Zustand: an oder aus
     in property <bool> an;
     out property <bool> drauf: ta.has-hover && aktiv;
     callback geklickt();
     accessible-role: button;
     accessible-label: name;
+    accessible-description: tipp;
     accessible-checkable: schalter;
     accessible-checked: an;
     accessible-enabled: aktiv;
@@ -42,6 +57,7 @@ export component Klick {
         }
     }
     @children
+    if root.tipp != "": Tooltip { Tippfeld { text: root.tipp; } }
     if fs.has-focus: Rectangle { x: -3px; y: 0px; width: parent.width + 6px; border-width: 1px; border-color: Stil.akzent; }
 }
 
@@ -104,6 +120,7 @@ export component Option inherits Klick {
     in property <bool> rund: true;
     aktiv: !w.aus;
     name: w.text;
+    tipp: w.tipp;
     an: w.an;
     accessible-role: checkbox; schalter: true;
     height: Stil.zeile;
@@ -151,13 +168,14 @@ export component Spalte {
 export component Gruppe {
     in property <string> titel;
     in property <string> verweis;
+    in property <string> verweis-tipp;
     callback verweis-geklickt();
     VerticalLayout {
         padding-bottom: Stil.brief ? 14px : 24px;
         HorizontalLayout {
             spacing: 12px;
             T { text: root.titel; font-weight: Stil.fett; font-size: Stil.brief ? 19px : 17px; height: 30px; horizontal-stretch: 1; }
-            if root.verweis != "": Verweis { text: root.verweis; geklickt => { root.verweis-geklickt(); } }
+            if root.verweis != "": Verweis { text: root.verweis; tipp: root.verweis-tipp; geklickt => { root.verweis-geklickt(); } }
         }
         Rectangle { height: max(1px, 1phx); background: Stil.linie; }
         Rectangle { height: Stil.brief ? 3px : 6px; }
@@ -184,6 +202,7 @@ export component Lautstaerke {
     function setze(x: length) {
         App.setze-lautstaerke(clamp(round((10 + 90 * (x / (root.width - 16px))) / 5) * 5, 10, 100));
     }
+    Tooltip { Tippfeld { text: App.lautstaerke-tipp; } }
     opacity: aus ? 0.45 : 1;
     ta := TouchArea {
         enabled: !root.aus;
@@ -235,13 +254,13 @@ export component KlangListe {
                 height: Stil.zeile;
                 Klick {
                     width: Stil.einzug;
-                    aktiv: !k.aus && k.bereit; name: k.name; accessible-role: radio-button; schalter: true; an: k.an;
+                    aktiv: !k.aus && k.bereit; name: k.name; tipp: k.tipp; accessible-role: radio-button; schalter: true; an: k.an;
                     geklickt => { App.waehle-klang(i); }
                     Marke { x: 0px; rund: true; an: k.an; aus: k.aus; farbe: farbe; }
                 }
                 Klick {
                     aktiv: k.hat-wege || !k.aus;
-                    name: k.name;
+                    name: k.name; tipp: k.tipp;
                     // Ausgewählt wird links. Der Titel klappt nur auf, außer es gibt nichts aufzuklappen.
                     geklickt => { if (k.hat-wege) { App.klappe-klang(i); } else if (k.bereit) { App.waehle-klang(i); } }
                     HorizontalLayout {
@@ -258,6 +277,7 @@ export component KlangListe {
                     T { text: w.name; color: Stil.matt; font-size: Stil.klein; }
                     PfadZeile { wert: w.wert; knopf: w.knopf; aus: w.aus; geklickt => { App.klick-weg(i, j); } }
                 }
+                if k.link != "": HorizontalLayout { alignment: start; Verweis { text: k.link; tipp: "Öffnet die Seite im Browser."; geklickt => { App.oeffne-link(i); } } }
                 if k.hinweis != "": Info { text: k.hinweis; }
             }
         }
@@ -272,12 +292,12 @@ export component ExtrasListe {
                 height: Stil.zeile;
                 if e.haken: Klick {
                     width: Stil.einzug;
-                    aktiv: !e.aus && !e.datei-fehlt; name: e.name; accessible-role: checkbox; schalter: true; an: e.an;
+                    aktiv: !e.aus && !e.datei-fehlt; name: e.name; tipp: e.tipp; accessible-role: checkbox; schalter: true; an: e.an;
                     geklickt => { App.klick-extra(i); }
                     Marke { x: 0px; an: e.an; aus: e.aus; farbe: farbe; }
                 }
                 Klick {
-                    name: e.name + ", Erklärung";
+                    name: e.name + ", Erklärung"; tipp: e.tipp;
                     geklickt => { App.klappe-extra(i); }
                     HorizontalLayout {
                         spacing: 12px;
@@ -327,12 +347,12 @@ export component ModsListe {
                 height: Stil.zeile;
                 Klick {
                     width: Stil.einzug;
-                    aktiv: !m.aus; name: m.name; accessible-role: checkbox; schalter: true; an: m.an;
+                    aktiv: !m.aus; name: m.name; tipp: m.tipp; accessible-role: checkbox; schalter: true; an: m.an;
                     geklickt => { App.klick-mod(i); }
                     Marke { x: 0px; an: m.an; aus: m.aus; farbe: Stil.farbe-von(m.an, m.aus); }
                 }
                 Klick {
-                    name: m.name + (m.verlauf ? ", ändert den Spielverlauf" : "") + ", Erklärung";
+                    name: m.name + (m.verlauf ? ", ändert den Spielverlauf" : "") + ", Erklärung"; tipp: m.tipp;
                     geklickt => { App.klappe-mod(i); }
                     HorizontalLayout {
                         spacing: 4px;
@@ -345,11 +365,11 @@ export component ModsListe {
                 }
                 Rectangle { width: 2px; }
                 Klick {
-                    width: 18px; aktiv: !m.erste; name: m.name + " nach oben"; geklickt => { App.schiebe-mod(i, -1); }
+                    width: 18px; aktiv: !m.erste; name: m.name + " nach oben"; tipp: "Nach oben schieben. Überschneiden sich zwei Mods, gewinnt die obere."; geklickt => { App.schiebe-mod(i, -1); }
                     Image { width: 14px; height: 14px; source: @image-url("bilder/hoch.svg"); colorize: m.erste ? Stil.rand : Stil.tinte; }
                 }
                 Klick {
-                    width: 18px; aktiv: !m.letzte; name: m.name + " nach unten"; geklickt => { App.schiebe-mod(i, 1); }
+                    width: 18px; aktiv: !m.letzte; name: m.name + " nach unten"; tipp: "Nach unten schieben. Überschneiden sich zwei Mods, gewinnt die obere."; geklickt => { App.schiebe-mod(i, 1); }
                     Image { width: 14px; height: 14px; source: @image-url("bilder/runter.svg"); colorize: m.letzte ? Stil.rand : Stil.tinte; }
                 }
             }
@@ -412,6 +432,7 @@ export component GruppeExtras inherits Gruppe {
 export component GruppeMods inherits Gruppe {
     titel: "Mods";
     verweis: "Ordner öffnen";
+    verweis-tipp: "Öffnet den Mods-Ordner. Jede Mod ist dort ein eigener Ordner.";
     verweis-geklickt => { App.oeffne-mods-ordner(); }
     ModsListe { }
 }
@@ -428,7 +449,7 @@ export component Startarten {
         for a[i] in App.arten: kl := Klick {
             horizontal-stretch: 1;
             min-width: root.feld;
-            aktiv: !a.aus; name: a.text; accessible-role: radio-button; schalter: true; an: a.an;
+            aktiv: !a.aus; name: a.text; tipp: a.tipp; accessible-role: radio-button; schalter: true; an: a.an;
             geklickt => { App.waehle-art(i); }
             Rectangle { background: a.an ? Stil.gewaehlt : kl.drauf ? Stil.rand.with-alpha(30%) : transparent; }
             VerticalLayout {
@@ -465,7 +486,7 @@ export component Starthinweis inherits T {
 }
 
 export component Radknopf inherits Klick {
-    name: "Optionen des Starters";
+    name: "Optionen des Starters"; tipp: "Aussehen, Größe und Spielordner";
     height: 44px;
     horizontal-stretch: 0;
     geklickt => { App.rad = true; }

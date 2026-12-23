@@ -6,6 +6,7 @@ component Zeile {
     in property <int> nr;
     in property <string> name;
     in property <string> wert;
+    in property <string> tipp;
     in property <bool> aus;
     in property <bool> weiter;      // führt auf eine eigene Seite
     in property <bool> direkt;      // schaltet sofort um
@@ -15,7 +16,7 @@ component Zeile {
         Klick {
             height: 50px;
             aktiv: !root.aus || root.weiter;
-            name: root.name + ", " + root.wert;
+            name: root.name + ", " + root.wert; tipp: root.tipp;
             geklickt => {
                 if (root.weiter || root.direkt) { root.geklickt(); }
                 else { App.zeile = root.offen ? -1 : root.nr; }
@@ -44,7 +45,7 @@ component Zeile {
 component Punkt inherits Klick {
     in property <Wahl> w;
     height: 36px;
-    aktiv: !w.aus; name: w.text; accessible-role: radio-button; schalter: true; an: w.an;
+    aktiv: !w.aus; name: w.text; tipp: w.tipp; accessible-role: radio-button; schalter: true; an: w.an;
     HorizontalLayout {
         spacing: 12px;
         VerticalLayout { alignment: center; Rectangle { width: 9px; height: 9px; border-width: 1px; border-color: Stil.akzent; background: w.an ? Stil.akzent : transparent; } }
@@ -116,9 +117,9 @@ export component Gemaelde {
                     Zeile { nr: 1; name: "Fenster"; wert: App.gewaehlt(App.fenster); aus: App.fenster[0].aus; for w[i] in App.fenster: Punkt { w: w; geklickt => { App.waehle-fenster(i); } } }
                     Zeile { nr: 2; name: "Skalierung"; wert: App.gewaehlt(App.skalierung); aus: App.skalierung[0].aus; for w[i] in App.skalierung: Punkt { w: w; geklickt => { App.waehle-skalierung(i); } } }
                     if App.hat-klang: Zeile { name: "Musik"; weiter: true; wert: App.musik-name(); aus: App.klaenge[0].aus; geklickt => { App.seite = Seite.musik; } }
-                    if App.hat-lautstaerke: Zeile { nr: 4; name: "Soundeffekte"; wert: App.lautstaerke + " % der Musik"; aus: App.lautstaerke-aus; Lautstaerke { } }
-                    Zeile { name: "Intro"; direkt: true; wert: App.intro.an ? "Abspielen" : "Überspringen"; aus: App.intro.aus; geklickt => { App.klick-intro(); } }
-                    Zeile { name: "Probenlog"; direkt: true; wert: App.probenlog.an ? "Anzeigen" : "Aus"; aus: App.probenlog.aus; geklickt => { App.klick-probenlog(); } }
+                    if App.hat-lautstaerke: Zeile { nr: 4; name: "Soundeffekte"; tipp: App.lautstaerke-tipp; wert: App.lautstaerke + " % der Musik"; aus: App.lautstaerke-aus; Lautstaerke { } }
+                    Zeile { name: "Intro"; tipp: App.intro.tipp; direkt: true; wert: App.intro.an ? "Abspielen" : "Überspringen"; aus: App.intro.aus; geklickt => { App.klick-intro(); } }
+                    Zeile { name: "Probenlog"; tipp: App.probenlog.tipp; direkt: true; wert: App.probenlog.an ? "Anzeigen" : "Aus"; aus: App.probenlog.aus; geklickt => { App.klick-probenlog(); } }
                     if App.extras.length > 0: Zeile { name: "Extras"; weiter: true; wert: App.extras-an + " von " + App.extras-haken + " an"; geklickt => { App.seite = Seite.extras; } }
                     if App.hat-mods: Zeile { name: "Mods"; weiter: true; wert: App.mods-an + " von " + App.mods.length + " an"; aus: App.mods-aus; geklickt => { App.seite = Seite.mods; } }
                 }

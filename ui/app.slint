@@ -1,17 +1,17 @@
 // Was die Oberfläche anzeigt und was sie meldet. Gefüllt und beantwortet wird alles in src/main.cpp.
 
-export struct Wahl { text: string, kurz: string, an: bool, aus: bool, grau: bool }
+export struct Wahl { text: string, kurz: string, an: bool, aus: bool, grau: bool, tipp: string }
 export struct Weg { name: string, wert: string, knopf: string, aus: bool }
-export struct Klang { name: string, kurz: string, an: bool, aus: bool, bereit: bool, fehlt: string, hat-wege: bool, offen: bool, hinweis: string, wege: [Weg] }
-export struct ExtraZeile { name: string, info: string, haken: bool, auswahl: bool, pfad: bool, an: bool, aus: bool, offen: bool, werte: [Wahl], wert: string, knopf: string, hat-datei: bool, datei-fehlt: bool, datei: Weg, hinweis: string }
-export struct ModZeile { name: string, info: string, konflikte: string, status: string, hat-status: bool, warnung: bool, verlauf: bool, an: bool, aus: bool, offen: bool, erste: bool, letzte: bool }
+export struct Klang { name: string, kurz: string, an: bool, aus: bool, bereit: bool, fehlt: string, hat-wege: bool, offen: bool, hinweis: string, wege: [Weg], tipp: string, link: string }
+export struct ExtraZeile { name: string, info: string, haken: bool, auswahl: bool, pfad: bool, an: bool, aus: bool, offen: bool, werte: [Wahl], wert: string, knopf: string, hat-datei: bool, datei-fehlt: bool, datei: Weg, hinweis: string, tipp: string }
+export struct ModZeile { name: string, info: string, konflikte: string, status: string, hat-status: bool, warnung: bool, verlauf: bool, an: bool, aus: bool, offen: bool, erste: bool, letzte: bool, tipp: string }
 export struct SpielZeile { name: string, kurz: string, roemisch: string, zeile: string, bereit: bool, ordner: string }
 
 export enum Seite { keine, musik, extras, mods }
 
 export global App {
     // Starter
-    in-out property <int> design: 1;            // 0 Gemälde, 1 Drei Tafeln, 2 Heldenbrief
+    in-out property <int> design: 2;            // 0 Gemälde, 1 Drei Tafeln, 2 Heldenbrief
     in property <[Wahl]> beim-oeffnen;
     in property <[Wahl]> groessen;
     in property <[Wahl]> nach-start;
@@ -33,6 +33,7 @@ export global App {
     in property <bool> hat-lautstaerke;
     in property <bool> lautstaerke-aus;
     in property <int> lautstaerke: 100;
+    in property <string> lautstaerke-tipp;
     in property <[ExtraZeile]> extras;
     in property <int> extras-an;
     in property <int> extras-haken;
@@ -76,6 +77,7 @@ export global App {
     callback waehle-klang(int);
     callback klappe-klang(int);
     callback klick-weg(int, int);
+    callback oeffne-link(int);
     callback setze-lautstaerke(int);
     callback klick-extra(int);
     callback klick-extra-datei(int);

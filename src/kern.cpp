@@ -662,7 +662,7 @@ void Kern::laden() {
 
     json j = lies_json(datei_);
     if (j.is_object()) {
-        einst.design = stelle(DESIGNS, wort(j, "aussehen"), 1);
+        einst.design = stelle(DESIGNS, wort(j, "aussehen"), 2);
         einst.beim_oeffnen = wort(j, "beim_oeffnen", "zuletzt");
         einst.zuletzt = wort(j, "zuletzt");
         einst.schliessen = haken(j, "nach_dem_start_schliessen");

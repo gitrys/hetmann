@@ -15,7 +15,7 @@ component Kurz inherits Klick {
     in property <Wahl> w;
     in property <bool> kasten;
     property <color> farbe: w.aus || w.grau ? Stil.aus : w.an || root.drauf ? Stil.tinte : Stil.matt;
-    aktiv: !w.aus; name: w.text; an: w.an; accessible-role: checkbox; schalter: true;
+    aktiv: !w.aus; name: w.text; tipp: w.tipp; an: w.an; accessible-role: checkbox; schalter: true;
     VerticalLayout {
         HorizontalLayout {
             vertical-stretch: 1; spacing: 9px; padding-left: 2px; padding-right: 2px;
@@ -79,7 +79,7 @@ export component Tafeln {
                 if App.hat-klang: Schnell {
                     name: "Musik";
                     for k[j] in App.klaenge: Kurz {
-                        w: { text: k.name, kurz: k.kurz, an: k.an, aus: k.aus, grau: !k.bereit };
+                        w: { text: k.name, kurz: k.kurz, an: k.an, aus: k.aus, grau: !k.bereit, tipp: k.tipp };
                         // Fehlt noch eine Datei, führt der Klick dorthin, wo man sie auswählt
                         geklickt => { if (k.bereit) { App.waehle-klang(j); } else { App.alles = true; if (!k.offen) { App.klappe-klang(j); } } }
                     }
