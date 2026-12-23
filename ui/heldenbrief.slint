@@ -5,7 +5,7 @@ import { T, Klick, FettText, Spalte, GruppeVersion, GruppeBild, GruppeKlang, Gru
 export component Heldenbrief {
     HorizontalLayout {
         Rectangle {
-            width: 436px;
+            width: clamp(root.width - 830px, 350px, 436px);
             clip: true;
             background: Stil.grund;
             ritter := Image {
