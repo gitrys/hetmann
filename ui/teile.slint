@@ -94,7 +94,7 @@ export component Verweis inherits Klick {
     Rectangle {
         x: root.seite == TextHorizontalAlignment.right ? parent.width - self.width : 0px;
         y: parent.height / 2 + root.groesse * 0.56;
-        width: t.preferred-width; height: 1px;
+        width: t.preferred-width; height: max(1px, 1phx);
         background: root.drauf ? root.farbe : root.farbe.with-alpha(55%);
     }
 }
@@ -159,7 +159,7 @@ export component Gruppe {
             T { text: root.titel; font-weight: Stil.fett; font-size: Stil.brief ? 19px : 17px; height: 30px; horizontal-stretch: 1; }
             if root.verweis != "": Verweis { text: root.verweis; geklickt => { root.verweis-geklickt(); } }
         }
-        Rectangle { height: 1px; background: Stil.linie; }
+        Rectangle { height: max(1px, 1phx); background: Stil.linie; }
         Rectangle { height: Stil.brief ? 3px : 6px; }
         @children
     }
@@ -221,7 +221,7 @@ component PfadZeile {
         Rectangle {
             horizontal-stretch: 1; min-width: 40px;
             T { x: 0px; width: 100%; text: root.wert; color: root.aus ? Stil.aus : Stil.tinte; overflow: elide; font-size: Stil.klein; }
-            Rectangle { y: parent.height - 5px; height: 1px; background: Stil.rand; }
+            Rectangle { y: parent.height - 5px; height: max(1px, 1phx); background: Stil.rand; }
         }
         if root.knopf != "": Verweis { width: 78px; seite: right; text: root.knopf; aktiv: !root.aus; farbe: root.aus ? Stil.aus : Stil.tinte; geklickt => { root.geklickt(); } }
     }
@@ -324,6 +324,7 @@ export component ModsListe {
                     HorizontalLayout {
                         spacing: 12px;
                         T { text: m.name; color: Stil.farbe-von(m.an, m.aus); horizontal-stretch: 1; overflow: elide; min-width: 40px; }
+                        T { width: 8px; text: m.warnung ? "!" : ""; color: Stil.warnung; font-weight: Stil.fett; }
                         VerticalLayout { alignment: center; Pfeil { offen: m.offen; } }
                     }
                 }
@@ -337,15 +338,17 @@ export component ModsListe {
                     Image { width: 14px; height: 14px; source: @image-url("bilder/runter.svg"); colorize: m.letzte ? Stil.rand : Stil.tinte; }
                 }
             }
-            // Die Statuszeile ist immer da, damit beim Ankreuzen nichts springt
-            HorizontalLayout {
+            // Hängt nur von der Mod ab und nicht vom Haken, deshalb springt hier nichts
+            if m.verlauf: HorizontalLayout {
                 padding-left: Stil.einzug; height: 22px;
-                T { text: m.status; font-size: Stil.klein; color: m.warnung ? Stil.warnung : Stil.matt; vertical-alignment: top; overflow: elide; }
+                T { text: "Ändert den Spielverlauf"; font-size: Stil.klein; color: Stil.matt; vertical-alignment: top; }
             }
             if m.offen: VerticalLayout {
                 padding-left: Stil.einzug; padding-bottom: 10px; spacing: 4px;
                 Info { text: m.info; }
+                if m.verlauf: Info { text: "Was diese Mod ändert, bleibt in deinen Spielständen. Vor dem ersten Start damit legt der Starter eine Sicherung an."; }
                 if m.konflikte != "": Info { text: "Mögliche Konflikte: " + m.konflikte; }
+                if m.hat-status: T { text: m.status; height: 22px; font-size: Stil.klein; color: m.warnung ? Stil.warnung : Stil.matt; overflow: elide; }
             }
         }
         if App.mods.length == 0: Info { text: "Noch keine Mods. Jede Mod ist ein eigener Ordner im Mods-Ordner."; }
@@ -402,6 +405,7 @@ export component GruppeMods inherits Gruppe {
 
 export component Startarten {
     in property <length> feld: 0px;     // 0 = Breite aufteilen
+    in property <length> groesse: Stil.text;
     min-height: 56px;
     Rectangle { border-width: 1px; border-color: Stil.rand; }
     HorizontalLayout {
@@ -409,12 +413,12 @@ export component Startarten {
         for a[i] in App.arten: kl := Klick {
             horizontal-stretch: 1;
             min-width: root.feld;
-            name: a.text; accessible-role: radio-button; schalter: true; an: a.an;
+            aktiv: !a.aus; name: a.text; accessible-role: radio-button; schalter: true; an: a.an;
             geklickt => { App.waehle-art(i); }
             Rectangle { background: a.an ? Stil.gewaehlt : kl.drauf ? Stil.rand.with-alpha(30%) : transparent; }
             VerticalLayout {
                 alignment: center;
-                T { text: a.text; horizontal-alignment: center; color: a.an ? (Stil.brief ? white : Stil.tinte) : Stil.brief ? Stil.tinte : Stil.matt; }
+                T { text: a.text; horizontal-alignment: center; font-size: root.groesse; color: a.aus ? Stil.aus : a.an ? (Stil.brief ? white : Stil.tinte) : Stil.brief ? Stil.tinte : Stil.matt; }
                 if a.kurz != "": T { text: a.kurz; font-size: 13px; horizontal-alignment: center; color: a.an ? (Stil.brief ? white : Stil.tinte) : Stil.matt; }
             }
         }

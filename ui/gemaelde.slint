@@ -37,7 +37,7 @@ component Zeile {
             height: root.offen ? inhalt.preferred-height : 0px;
             inhalt := VerticalLayout { y: 0px; height: self.preferred-height; padding-left: 16px; padding-bottom: 12px; @children }
         }
-        Rectangle { height: 1px; background: Stil.linie; }
+        Rectangle { height: max(1px, 1phx); background: Stil.linie; }
     }
 }
 
@@ -67,7 +67,7 @@ export component Gemaelde {
                     geklickt => { App.zu-spiel(i); }
                     VerticalLayout {
                         T { text: s.kurz; font-size: 19px; vertical-stretch: 1; color: i == App.spiel || kl.drauf ? Stil.tinte : #d3d0c9; }
-                        Rectangle { height: 1px; background: i == App.spiel ? Stil.tinte : transparent; }
+                        Rectangle { height: max(1px, 1phx); background: i == App.spiel ? Stil.tinte : transparent; }
                     }
                 }
             }
@@ -105,7 +105,7 @@ export component Gemaelde {
                         if App.seite == Seite.extras && App.extras.length > 0: Verweis { text: App.extras-alle-offen ? "Alle zuklappen" : "Alle aufklappen"; geklickt => { App.klappe-alle-extras(); } }
                         if App.seite == Seite.mods: Verweis { text: "Ordner öffnen"; geklickt => { App.oeffne-mods-ordner(); } }
                     }
-                    Rectangle { height: 1px; background: Stil.linie; }
+                    Rectangle { height: max(1px, 1phx); background: Stil.linie; }
                     Rectangle { height: 8px; }
                     if App.seite == Seite.musik: Spalte { KlangListe { } }
                     if App.seite == Seite.extras: Spalte { ExtrasListe { } }
@@ -125,7 +125,7 @@ export component Gemaelde {
                 if App.spiele[App.spiel].bereit: VerticalLayout {
                     padding-top: 18px; spacing: 12px;
                     Spielknopf { min-height: 62px; }
-                    Startarten { min-height: 48px; }
+                    Startarten { min-height: 48px; groesse: 16px; }
                     Starthinweis { height: 52px; wrap: word-wrap; }
                 }
             }

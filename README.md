@@ -1,7 +1,7 @@
 # Hetmann
 
 Ein Starter für die Nordlandtrilogie: *Die Schicksalsklinge*, *Sternenschweif* und *Schatten über Riva*.
-Er startet die nativen Ports von MiauKuh, die DOS-Fassungen in DOSBox und die Browser-Fassungen.
+Er startet die nativen Ports von MiauKuh, unsere Custom-Fassung davon, die DOS-Fassungen in DOSBox und die Browser-Fassungen.
 Er läuft neben dem Starter von MiauKuh und ändert nichts an dessen Einstellungen.
 
 Die Spiele selbst sind nicht dabei. Nötig ist die deutsche Fassung von GOG.
@@ -11,13 +11,18 @@ Die Spiele selbst sind nicht dabei. Nötig ist die deutsche Fassung von GOG.
 - Drei Designs: Gemälde, Drei Tafeln und Heldenbrief, umschaltbar über das Zahnrad
 - Grundversion (Original, Wichtige Fixes, Alle Fixes), Fenster, Skalierung, Intro und Probenlog
 - Klang für Teil 1: AdLib, Windows, CD, SoundFont und Roland MT-32. Was noch Dateien braucht, ist grau, die Dateien wählt man direkt darunter aus
-- Extras aus der `extras.json`, die neben dem Spiel liegt. Neue Extras brauchen keinen neuen Starter
-- Mods aus dem Ordner `mods` mit Reihenfolge und Hinweis auf Konflikte. Die obere Mod gewinnt
+- Startart Custom für Teil 1: eine eigene Fassung des Ports mit Extras, Mods, SoundFont und MT-32. Nativ startet immer die unveränderten Programme von MiauKuh
+- Extras aus der `extras.json`, die neben der Custom-Fassung liegt. Neue Extras brauchen keinen neuen Starter
+- Mods aus dem Ordner `mods` mit Reihenfolge und Hinweis auf Konflikte. Die obere Mod gewinnt.
+  Mods, die den Spielverlauf ändern, sind gekennzeichnet, und vor dem ersten Start damit sichert er die Spielstände nach `Spielstand_Sicherungen`
+- Die Oberfläche wächst mit dem Fenster oder hat eine feste Größe (Zahnrad oder Strg mit Plus, Minus und 0)
 
 ## Ausprobieren
 
 `Hetmann.exe` neben die Spielprogramme legen (`SCHICK_PORT_ALLES.EXE` und so weiter) und starten.
-Liegen sie woanders, fragt der Starter beim ersten Spielen nach dem Ordner.
+Die Custom-Fassung gehört in den Ordner `custom` daneben oder eine Ebene höher. Sie kommt aus dem Branch `custom`
+von [gitrys/schicksalsklinge](https://github.com/gitrys/schicksalsklinge). Was sie kann, liest der Starter aus einem Kennzeichen in der EXE.
+Liegen die Programme woanders, fragt der Starter beim ersten Spielen nach dem Ordner.
 Beim ersten Start übernimmt er eine vorhandene `einstellungen.ini`. Seine eigenen Einstellungen stehen
 in `starter.json` neben der EXE oder, wenn dort nicht geschrieben werden darf, im Benutzerordner.
 

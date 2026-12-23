@@ -22,6 +22,12 @@
         "../Schicksalsklinge/Nativ",
         "../Nordlandtrilogie/Schicksalsklinge/Nativ"
       ],
+      "custom_ordner": [
+        "custom",
+        "../custom",
+        "Schicksalsklinge/custom",
+        "."
+      ],
       "dos_ordner": [
         "Schicksalsklinge/DOS",
         "../Schicksalsklinge/DOS",

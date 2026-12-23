@@ -1,6 +1,7 @@
 // Verbindet den Kern mit der Oberfläche in ui/. Nach jeder Änderung rechnet zeige() die ganze Anzeige neu aus.
 #include "hetmann.h"
 #include "start.h"
+#include <cmath>
 #include <thread>
 
 using slint::SharedString;
@@ -49,9 +50,10 @@ public:
     }
 
     void laufen() {
+        slint::Timer::single_shot(std::chrono::milliseconds(0), [this] { passe_groesse_an(); });
         ui_->run();
         auto g = ui_->window().size();
-        float f = ui_->window().scale_factor();
+        float f = system_faktor_ > 0 ? system_faktor_ : ui_->window().scale_factor();
         if (g.width > 0 && !ui_->window().is_maximized() && !ui_->window().is_fullscreen()) {
             kern_.einst.breite = (int)(g.width / f);
             kern_.einst.hoehe = (int)(g.height / f);
@@ -75,9 +77,11 @@ private:
     slint::Timer waechter_, ordner_;
     std::pair<const Spiel *, std::vector<fs::file_time_type>> ordnerstand_;
     bool startet_ = false;
+    float system_faktor_ = 0, faktor_ = 0;  // Skalierung von Windows und die, die wir daraus gemacht haben
     std::function<void()> aktion_;          // Knopf in der Meldung
 
-    Liste<Wahl> beim_oeffnen_, nach_start_, stufen_, fenster_, skalierung_, arten_;
+    const std::vector<int> GROESSEN{80, 90, 100, 125, 150};
+    Liste<Wahl> groessen_, beim_oeffnen_, nach_start_, stufen_, fenster_, skalierung_, arten_;
     Liste<SpielZeile> spiele_;
     Liste<Klang> klaenge_;
     Liste<ExtraZeile> extra_zeilen_;
@@ -94,12 +98,68 @@ private:
         app_.set_meldung_titel(SharedString(titel));
     }
 
+    // ------------------------------------------------ Größe der Oberfläche
+
+    // Die Windows-Skalierung stellt Slint selbst ein. Darauf kommt entweder der feste Wert aus den Optionen
+    // oder, bei Automatisch, so viel, dass die Oberfläche mit dem Fenster wächst und schrumpft.
+    void passe_groesse_an() {
+        auto &fenster = ui_->window();
+        const float MIN_B = 1180, MIN_H = 640;
+        auto g = fenster.size();
+        if (!g.width || !g.height || fenster.is_minimized()) return;
+        const float jetzt = fenster.scale_factor();
+        const bool erstes = system_faktor_ == 0;
+        if (std::abs(jetzt - faktor_) > 0.001f) system_faktor_ = jetzt;     // Start, anderer Bildschirm oder Windows-Skalierung geändert
+
+        const bool frei = !fenster.is_maximized() && !fenster.is_fullscreen();
+        const auto ort = fenster.position();
+        const auto platz = system_::arbeitsflaeche(ort.x + (int)g.width / 2, ort.y + (int)g.height / 2);
+        const float titel = 40 * system_faktor_;
+        if (erstes && frei && platz.breite && ((int)g.width > platz.breite || g.height + titel > platz.hoehe)) {
+            g = slint::PhysicalSize({std::min<uint32_t>(g.width, platz.breite), std::min<uint32_t>(g.height, (uint32_t)(platz.hoehe - titel))});
+            fenster.set_position(slint::PhysicalPosition({platz.x, platz.y}));
+        }
+
+        float ziel;
+        if (kern_.einst.groesse) {
+            ziel = system_faktor_ * kern_.einst.groesse / 100;
+            if (platz.breite) ziel = std::min({ziel, platz.breite / MIN_B, (platz.hoehe - titel) / MIN_H});
+        } else {
+            const float passt = std::min(g.width / 1280.f, g.height / 820.f) / system_faktor_;
+            ziel = system_faktor_ * std::clamp(std::floor(passt * 20 + 0.01f) / 20, 0.7f, 2.f);
+        }
+        const bool anders = std::abs(ziel - jetzt) > 0.001f;
+        faktor_ = ziel;
+        if (anders) fenster.dispatch_scale_factor_change_event(ziel);
+        auto neu = g;
+        if (frei) neu = slint::PhysicalSize({std::max<uint32_t>(g.width, (uint32_t)std::ceil(MIN_B * ziel)), std::max<uint32_t>(g.height, (uint32_t)std::ceil(MIN_H * ziel))});
+        if (neu != fenster.size()) fenster.set_size(neu);
+        else if (anders) fenster.dispatch_resize_event(slint::LogicalSize({g.width / ziel, g.height / ziel}));
+    }
+
+    void waehle_groesse(int prozent) {
+        kern_.einst.groesse = prozent;
+        geaendert();
+        passe_groesse_an();
+    }
+
+    // Strg und Plus oder Minus: von der jetzigen Größe zur nächsten Stufe
+    void zoome(int richtung) {
+        if (!richtung) return waehle_groesse(100);
+        const int jetzt = system_faktor_ > 0 ? (int)std::lround(ui_->window().scale_factor() / system_faktor_ * 100) : 100;
+        int neu = richtung > 0 ? GROESSEN.back() : GROESSEN.front();
+        if (richtung > 0) { for (int g : GROESSEN) if (g > jetzt) { neu = g; break; } }
+        else for (int g : GROESSEN) if (g < jetzt) neu = g;
+        waehle_groesse(neu);
+    }
+
     // ------------------------------------------------ Anzeige
 
     void zeige() {
+        kern_.lies_koennen(spiel());
         const Spiel &s = spiel();
         const Wahl_ &w = s.wahl;
-        const bool nativ = w.art == Nativ, dosbox = w.art == DOSBox, browser = w.art == Browser;
+        const bool nativ = w.art == Nativ, custom = w.art == Custom, dosbox = w.art == DOSBox, browser = w.art == Browser;
         const bool eigene_dateien = !s.daten.empty();
 
         app_.set_design(kern_.einst.design);
@@ -109,6 +169,9 @@ private:
         std::vector<Wahl> v{wahl("Das zuletzt gespielte Spiel", kern_.einst.beim_oeffnen == "zuletzt")};
         for (auto &t : kern_.spiele) v.push_back(wahl("Immer „" + t.kurz + "“", kern_.einst.beim_oeffnen == t.id));
         beim_oeffnen_.setze(v);
+        v = {wahl("Automatisch", !kern_.einst.groesse)};
+        for (int g : GROESSEN) v.push_back(wahl(std::to_string(g) + " %", kern_.einst.groesse == g));
+        groessen_.setze(v);
         nach_start_.setze({wahl("Starter offen lassen", !kern_.einst.schliessen), wahl("Starter schließen", kern_.einst.schliessen)});
 
         static const char *ROEMISCH[] = {"I", "II", "III"};
@@ -137,16 +200,19 @@ private:
         const bool kein_log = browser || w.stufe == Original;
         app_.set_probenlog(wahl("Probenlog anzeigen", w.probenlog && !kein_log, kein_log, "Probenlog"));
 
-        zeige_klang(s, !nativ && w.art != Remaster);
+        zeige_klang(s, dosbox || browser);
         zeige_extras(s);
-        zeige_mods(s, !nativ && w.art != Remaster);
+        zeige_mods(s);
 
-        std::vector<Wahl> arten{wahl("Nativ", nativ), wahl("DOSBox", dosbox), wahl("Browser", browser), wahl("Remaster", w.art == Remaster)};
+        std::vector<Wahl> arten{wahl("Nativ", nativ), wahl("Custom", custom, !s.hat_custom()), wahl("DOSBox", dosbox), wahl("Browser", browser), wahl("Remaster", w.art == Remaster)};
         for (Wahl &a : arten) a.kurz = "";      // steht klein darunter
+        if (!s.hat_custom()) arten[Custom].kurz = "nur Teil 1";
         arten[Remaster].kurz = "geplant";
         arten_.setze(arten);
         app_.set_art_hinweis(SharedString(
-            nativ ? "Startet direkt auf deinem Rechner. Alle Einstellungen gelten."
+            nativ ? (s.hat_custom() ? "Startet das Spiel von MiauKuh, unverändert. Extras und Mods gibt es bei Custom." : "Startet das Spiel von MiauKuh direkt auf deinem Rechner.")
+            : custom && s.custom.empty() ? "Die Custom-Fassung wurde nicht gefunden. „Spielen“ fragt nach dem Ordner."
+            : custom ? "Startet unsere Fassung mit Extras und Mods. Alle Einstellungen gelten."
             : dosbox ? (s.hat_klang() ? "Startet die DOS-Fassung. Klang, Skalierung, Mods und die meisten Extras gelten hier nicht." : "Startet die DOS-Fassung. Die Skalierung gilt hier nicht.")
             : browser ? "Öffnet die Browser-Fassung. Vom Starter gelten hier nur Version und Intro."
             : "Dasselbe Spiel mit neuer Grafik. Diese Fassung gibt es noch nicht."));
@@ -158,7 +224,7 @@ private:
         app_.set_hat_klang(s.hat_klang());
         const Extra *laut = s.extra("effekte_lautstaerke");
         app_.set_hat_lautstaerke(laut != nullptr);
-        app_.set_lautstaerke_aus(aus);
+        app_.set_lautstaerke_aus(!laut || !extra_gilt(s, *laut));
         app_.set_lautstaerke(laut ? atoi(extra_wert(s, *laut).c_str()) : 100);
 
         struct Name { const char *lang, *kurz; };
@@ -192,13 +258,15 @@ private:
                 z.fehlt = z.bereit ? "" : "CUE fehlt";
             } else if (k == "soundfont" || k == "mt32") {
                 std::string id = k == "mt32" ? "mt32_roms" : "soundfont";
-                if (const Extra *x = s.extra(id); x && klang_vorhanden(s, k)) {
+                if (const Extra *x = s.extra(id)) {
                     bool eigener = s.wahl.extras.count(id), ok = extra_pfad_ok(s, *x);
                     weg(k == "mt32" ? "Munt" : "FluidSynth", "Mitgeliefert", "", "");
                     weg(k == "mt32" ? "Ordner mit den MT-32-ROMs" : "SoundFont-Datei (.sf2)", ok || eigener ? text(extra_pfad(s, *x)) : "Noch nicht gewählt",
                         ok && eigener ? "Entfernen" : ok ? "Ändern …" : "Wählen …", id);
+                    for (Weg &g : wege) g.aus = z.aus;
                     z.fehlt = ok ? "" : k == "mt32" ? "ROMs fehlen" : "Datei fehlt";
-                } else z.fehlt = "nicht in dieser Fassung";
+                }
+                if (!klang_vorhanden(s, k)) z.fehlt = s.wahl.art == Custom && !s.custom.empty() ? "nicht in dieser Fassung" : "nur bei Custom";
             }
             z.hat_wege = !wege.empty();
             z.offen = z.hat_wege && klang_offen_ == k;
@@ -227,11 +295,11 @@ private:
             if (s.hat_klang() && KLANG_EXTRAS.count(x.id)) continue;
             ExtraZeile z;
             z.name = SharedString(x.name);
-            z.info = SharedString(x.beschreibung);
+            z.info = SharedString(x.beschreibung + (x.aendert_spielverlauf ? "\nÄndert den Spielverlauf. Vor dem ersten Start damit legt der Starter eine Sicherung deiner Spielstände an." : ""));
             z.haken = x.art == Extra::Haken;
             z.auswahl = x.art == Extra::Auswahl;
             z.pfad = x.art == Extra::Pfad;
-            z.aus = s.wahl.art == Browser || (s.wahl.art == DOSBox && !x.auch_dosbox) || (x.nicht_bei_original && s.wahl.stufe == Original);
+            z.aus = !extra_gilt(s, x);
             const std::string wert = extra_wert(s, x);
             z.an = z.haken && wert == "1" && !z.aus;
             z.offen = offen_.count("x:" + x.id);
@@ -257,7 +325,8 @@ private:
         app_.set_extras_alle_offen(!zeilen.empty() && offen == (int)zeilen.size());
     }
 
-    void zeige_mods(const Spiel &s, bool aus) {
+    void zeige_mods(const Spiel &s) {
+        const bool aus = !s.custom_gilt() || !s.koennen.mods;
         std::vector<ModZeile> zeilen;
         int an = 0;
         for (auto &[id, gewaehlt] : s.wahl.mods) {
@@ -270,18 +339,22 @@ private:
             if (!m.version.empty()) von += (von.empty() ? "Version " : ", Version ") + m.version;
             z.info = SharedString(info + (info.empty() || von.empty() ? "" : "\n") + von);
             z.konflikte = SharedString(mod_konflikte(s, id));
-            z.status = SharedString(aus ? "Gilt bei dieser Startart nicht" : status);
-            z.warnung = !aus && stand != ModStand::Ruhig;
-            z.aus = aus || (stand == ModStand::Gesperrt && !gewaehlt);
-            z.an = gewaehlt;
+            const bool gilt = mod_gilt(s, m);
+            if (!aus && !gilt) status = "Skripte laufen nicht in der Grundversion Original";
+            z.status = SharedString(aus ? "" : status);
+            z.hat_status = m.skript || !z.konflikte.empty() || !m.braucht.empty();
+            z.warnung = !aus && gewaehlt && (!gilt || stand != ModStand::Ruhig);
+            z.verlauf = mod_aendert_verlauf(s, m);
+            z.aus = !gilt || (stand == ModStand::Gesperrt && !gewaehlt);
+            z.an = gewaehlt && gilt;
             z.offen = offen_.count("m:" + id);
             z.erste = zeilen.empty();
             z.letzte = zeilen.size() + 1 == s.wahl.mods.size();
-            an += !aus && gewaehlt && stand != ModStand::Gesperrt;
+            an += gilt && gewaehlt && stand != ModStand::Gesperrt;
             zeilen.push_back(z);
         }
         mod_zeilen_.setze(zeilen);
-        app_.set_hat_mods(s.hat_mods());
+        app_.set_hat_mods(!s.custom.empty());
         app_.set_mods_aus(aus);
         app_.set_mods_an(an);
     }
@@ -295,6 +368,7 @@ private:
 
     void verbinde() {
         app_.set_beim_oeffnen(beim_oeffnen_.modell);
+        app_.set_groessen(groessen_.modell);
         app_.set_nach_start(nach_start_.modell);
         app_.set_spiele(spiele_.modell);
         app_.set_stufen(stufen_.modell);
@@ -307,6 +381,9 @@ private:
 
         app_.on_waehle_design([this](int i) { kern_.einst.design = i; geaendert(); });
         app_.on_waehle_beim_oeffnen([this](int i) { kern_.einst.beim_oeffnen = i == 0 ? "zuletzt" : kern_.spiele[i - 1].id; geaendert(); });
+        app_.on_waehle_groesse([this](int i) { waehle_groesse(i ? GROESSEN[i - 1] : 0); });
+        app_.on_zoome([this](int richtung) { zoome(richtung); });
+        app_.on_fenster_geaendert([this] { slint::Timer::single_shot(std::chrono::milliseconds(0), [this] { passe_groesse_an(); }); });
         app_.on_waehle_nach_start([this](int i) { kern_.einst.schliessen = i == 1; geaendert(); });
         app_.on_waehle_spiel([this](int i) {
             if (i == jetzt_) return;
@@ -398,7 +475,7 @@ private:
 
     std::pair<const Spiel *, std::vector<fs::file_time_type>> ordnerstand() {
         std::vector<fs::file_time_type> r;
-        for (auto &p : {spiel().programm, mods_ordner(spiel())}) { std::error_code ec; r.push_back(fs::last_write_time(p, ec)); }
+        for (auto &p : {spiel().programm, spiel().custom, mods_ordner(spiel())}) { std::error_code ec; r.push_back(fs::last_write_time(p, ec)); }
         return {&spiel(), r};
     }
 
@@ -446,12 +523,13 @@ private:
     void spielen() {
         Spiel &s = spiel();
         if (startet_) return;
-        if (s.wahl.art == Nativ && s.exe_datei().empty()) {
+        if ((s.wahl.art == Nativ || s.wahl.art == Custom) && s.exe_datei().empty()) {
             int i = jetzt_;
+            const bool custom = s.wahl.art == Custom;
             melde("Das Spielprogramm fehlt",
-                  "„" + s.exe[s.wahl.stufe] + "“ liegt nicht neben dem Starter. Die Datei gehört zum Port von MiauKuh. Wähle den Ordner, in dem sie liegt.",
-                  "Ordner wählen …", [this, i] {
-                      auto p = system_::ordner_waehlen("Ordner mit dem Port von MiauKuh", system_::programmordner());
+                  "Die Datei „" + s.exe[s.wahl.stufe] + (custom ? "“ unserer Custom-Fassung" : "“ von MiauKuh") + " wurde nicht gefunden. Wähle den Ordner, in dem sie liegt.",
+                  "Ordner wählen …", [this, i, custom] {
+                      auto p = system_::ordner_waehlen(custom ? "Ordner mit der Custom-Fassung" : "Ordner mit den Programmen von MiauKuh", system_::programmordner());
                       if (!p) return;
                       std::string fehler = kern_.programm_gewaehlt(*p, kern_.spiele[i]);
                       geaendert();
@@ -463,14 +541,18 @@ private:
         startet_ = true;
         geaendert();
         // DOSBox braucht beim ersten Mal einige Sekunden, solange soll das Fenster weiter antworten
-        std::thread([this, kopie = s] {
+        std::thread([this, i = jetzt_, kopie = s] {
             Startergebnis e = starte(kopie);
-            slint::invoke_from_event_loop([this, e] { gestartet(e); });
+            slint::invoke_from_event_loop([this, i, e] { gestartet(kern_.spiele[i], e); });
         }).detach();
     }
 
-    void gestartet(const Startergebnis &e) {
+    void gestartet(Spiel &s, const Startergebnis &e) {
         startet_ = false;
+        if (!e.gesichert.empty()) {
+            s.wahl.gesichert.insert(e.gesichert.begin(), e.gesichert.end());
+            kern_.speichern();
+        }
         zeige();
         if (!e.fehler.empty()) { melde("Das Spiel startet nicht", e.fehler); return; }
         lauf_ = e;

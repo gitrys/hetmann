@@ -108,6 +108,7 @@ std::vector<fs::path> gog_ordner() { return {pfad(umgebung("HOME")) / "GOG Games
 bool ist_programmordner(const fs::path &) { return false; }
 std::string dos_pfad(const fs::path &p) { return text(p); }
 int bildschirm_breite() { return 1920; }
+Flaeche arbeitsflaeche(int, int) { return {}; }
 int bildschirm_hoehe() { return 1080; }
 
 }

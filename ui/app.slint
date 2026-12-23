@@ -4,7 +4,7 @@ export struct Wahl { text: string, kurz: string, an: bool, aus: bool, grau: bool
 export struct Weg { name: string, wert: string, knopf: string, aus: bool }
 export struct Klang { name: string, kurz: string, an: bool, aus: bool, bereit: bool, fehlt: string, hat-wege: bool, offen: bool, hinweis: string, wege: [Weg] }
 export struct ExtraZeile { name: string, info: string, haken: bool, auswahl: bool, pfad: bool, an: bool, aus: bool, offen: bool, werte: [Wahl], wert: string, knopf: string }
-export struct ModZeile { name: string, info: string, konflikte: string, status: string, warnung: bool, an: bool, aus: bool, offen: bool, erste: bool, letzte: bool }
+export struct ModZeile { name: string, info: string, konflikte: string, status: string, hat-status: bool, warnung: bool, verlauf: bool, an: bool, aus: bool, offen: bool, erste: bool, letzte: bool }
 export struct SpielZeile { name: string, kurz: string, roemisch: string, zeile: string, bereit: bool, ordner: string }
 
 export enum Seite { keine, musik, extras, mods }
@@ -13,6 +13,7 @@ export global App {
     // Starter
     in-out property <int> design: 1;            // 0 Gemälde, 1 Drei Tafeln, 2 Heldenbrief
     in property <[Wahl]> beim-oeffnen;
+    in property <[Wahl]> groessen;
     in property <[Wahl]> nach-start;
     in property <string> fassung;
 
@@ -60,6 +61,9 @@ export global App {
 
     callback waehle-design(int);
     callback waehle-beim-oeffnen(int);
+    callback waehle-groesse(int);
+    callback zoome(int);
+    callback fenster-geaendert();
     callback waehle-nach-start(int);
     callback waehle-spiel(int);
     callback waehle-ordner(int);

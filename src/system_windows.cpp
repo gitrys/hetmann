@@ -199,4 +199,11 @@ std::string dos_pfad(const fs::path &p) {
 int bildschirm_breite() { return GetSystemMetrics(SM_CXSCREEN); }
 int bildschirm_hoehe() { return GetSystemMetrics(SM_CYSCREEN); }
 
+Flaeche arbeitsflaeche(int x, int y) {
+    MONITORINFO m{};
+    m.cbSize = sizeof m;
+    if (!GetMonitorInfoW(MonitorFromPoint(POINT{x, y}, MONITOR_DEFAULTTONEAREST), &m)) return {};
+    return {(int)m.rcWork.left, (int)m.rcWork.top, (int)(m.rcWork.right - m.rcWork.left), (int)(m.rcWork.bottom - m.rcWork.top)};
+}
+
 }

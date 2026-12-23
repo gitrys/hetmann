@@ -95,7 +95,7 @@ export component Tafeln {
                     Verweis { text: "Alle Einstellungen"; groesse: Stil.text; geklickt => { App.alles = true; } }
                     if App.hat-klang: T { color: Stil.matt; text: App.extras-an + (App.extras-an == 1 ? " Extra" : " Extras") + (App.mods.length > 0 ? " und " + App.mods-an + (App.mods-an == 1 ? " Mod" : " Mods") : "") + " an"; }
                 }
-                HorizontalLayout { padding-top: 12px; spacing: 12px; Startarten { feld: 88px; horizontal-stretch: 0; } Spielknopf { horizontal-stretch: 1; } }
+                HorizontalLayout { padding-top: 12px; spacing: 12px; Startarten { feld: 78px; horizontal-stretch: 0; } Spielknopf { horizontal-stretch: 1; } }
                 Rectangle { height: 10px; }
                 Starthinweis { height: 24px; }
             }
@@ -118,7 +118,7 @@ export component Tafeln {
                 if !App.hat-klang: Spalte { GruppeBild { } }
                 if !App.hat-klang: Spalte { GruppeStart { } }
             }
-            HorizontalLayout { padding-top: 14px; alignment: start; spacing: 12px; Startarten { feld: 98px; } Spielknopf { width: 420px; } }
+            HorizontalLayout { padding-top: 14px; alignment: start; spacing: 12px; Startarten { feld: 84px; } Spielknopf { width: 420px; } }
             Rectangle { height: 10px; }
             Starthinweis { height: 24px; }
         }

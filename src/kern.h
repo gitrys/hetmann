@@ -4,7 +4,7 @@
 #include <set>
 
 enum Stufe { Original, Wichtig, Alles };
-enum Startart { Nativ, DOSBox, Browser, Remaster };
+enum Startart { Nativ, Custom, DOSBox, Browser, Remaster };   // Nativ = MiauKuhs EXEs, Custom = unsere
 
 /* Extras stehen in extras.json neben der Spiel-EXE. Der Starter übergibt jedem Start die Umgebungsvariable
  * "schalter", das Spiel fragt sie ab. Ein neues Extra braucht hier also keinen neuen Code. Arten:
@@ -22,6 +22,8 @@ struct Extra {
     std::vector<Datei> dateien;
     bool nicht_bei_original = false;
     bool auch_dosbox = false;
+    bool fest = false;                                      // aus spiele.json, kann auch MiauKuhs EXE
+    bool aendert_spielverlauf = false;
 };
 
 struct Mod {
@@ -30,6 +32,17 @@ struct Mod {
     system_::Umgebung schalter;
     std::set<std::string> dateien;      // "COMPASS"
     std::set<std::string> einzeln;      // "TEXT.LTX Nr. 5", "DSA_EXTRA_..."
+    bool skript = false;                // hat eine skript.lua
+    std::set<std::string> regeln;       // die das Skript ändert, "Abenteuerpunkte"
+};
+
+/* Was eine Custom-EXE kann. Steht als "DSA-KENNUNG:{...}" und Nullbyte in der Datei, siehe lies_exe().
+ * MiauKuhs EXEs haben keine Kennung, dort bleibt alles leer. */
+struct Koennen {
+    bool kennung = false;
+    bool eigene = false;                // von uns, auch eine ältere ohne Kennung
+    int mods = 0, lua = 0;              // Version der Schnittstelle, 0 = kann sie nicht
+    std::set<std::string> klang, extras;
 };
 
 // Was der Spieler je Spiel gewählt hat
@@ -43,7 +56,8 @@ struct Wahl_ {
     bool intro = true, probenlog = false;
     std::map<std::string, std::string> extras;              // nur Abweichungen vom Standard
     std::vector<std::pair<std::string, bool>> mods;         // die obere gewinnt
-    std::string spielordner, programmordner;                // von Hand gewählt, sonst leer
+    std::string spielordner, programmordner, customordner;  // von Hand gewählt, sonst leer
+    std::set<std::string> gesichert;                        // Mods, vor deren erstem Start die Spielstände gesichert wurden
 };
 
 struct Spiel {
@@ -51,7 +65,7 @@ struct Spiel {
     std::string id, name, kurz, jahr;
     int teil = 0;
     std::string exe[3], exe_standard;
-    std::vector<std::string> programm_ordner, spiel_ordner, pflichtdateien, dos_ordner;
+    std::vector<std::string> programm_ordner, custom_ordner, spiel_ordner, pflichtdateien, dos_ordner;
     std::string original_exe, original_md5, dos_name, browser;
     long original_groesse = 0;
     std::map<std::string, long> groessen;
@@ -61,19 +75,23 @@ struct Spiel {
     Wahl_ wahl;
 
     // gefunden
-    fs::path programm, daten;               // leer = nicht gefunden
+    fs::path programm, custom, daten;       // MiauKuhs EXEs, unsere EXEs, Spieldateien. Leer = nicht gefunden
+    Koennen koennen;                        // der Custom-EXE zur gewählten Stufe
     bool falsche_fassung = false;
     std::vector<Extra> extras;              // die aus extras.json, danach die festen
     std::map<std::string, Mod> mods;
 
     bool hat_klang() const { return teil == 1; }
-    bool hat_mods() const { return teil == 1; }
-    fs::path exe_datei() const;             // zur gewählten Stufe, leer = fehlt
+    bool hat_custom() const { return !custom_ordner.empty(); }
+    bool custom_gilt() const { return wahl.art == Custom || wahl.art == Remaster; }
+    const fs::path &ordner() const { return wahl.art == Custom ? custom : programm; }
+    fs::path exe_datei() const;             // zu Startart und Stufe, leer = fehlt
     const Extra *extra(const std::string &id) const;
 };
 
 struct Einstellungen {
     int design = 1;                         // 0 Gemälde, 1 Drei Tafeln, 2 Heldenbrief
+    int groesse = 0;                        // Oberfläche in Prozent, 0 = passt sich dem Fenster an
     std::string beim_oeffnen = "zuletzt";   // zuletzt oder id eines Spiels
     std::string zuletzt;
     bool schliessen = false;                // nach dem Spielstart
@@ -98,6 +116,8 @@ public:
     void speichern();
     void suchen(Spiel &s);                  // Programm, Spielordner, Extras und Mods neu lesen
 
+    void lies_koennen(Spiel &s);            // nach jedem Wechsel der Stufe
+
     // Von Hand gewählter Ordner. Rückgabe: leer oder Fehlertext
     std::string spielordner_gewaehlt(const fs::path &ordner, int fuer);
     std::string programm_gewaehlt(const fs::path &ordner, Spiel &s);
@@ -111,6 +131,7 @@ private:
 std::string extra_wert(const Spiel &s, const Extra &x);
 void setze_extra(Spiel &s, const Extra &x, const std::string &wert);
 bool extra_pfad_ok(const Spiel &s, const Extra &x);
+bool extra_gilt(const Spiel &s, const Extra &x);            // bei dieser Startart, Stufe und EXE
 fs::path extra_pfad(const Spiel &s, const Extra &x);        // gewählt oder Standard
 bool wert_verfuegbar(const Spiel &s, const Extra::Wert &w);
 
@@ -122,6 +143,8 @@ std::string klang(const Spiel &s);          // der gewählte, sonst ein sinnvoll
 
 // Mods
 fs::path mods_ordner(const Spiel &s);
+bool mod_gilt(const Spiel &s, const Mod &m);                // bei dieser Startart, Stufe und EXE
+bool mod_aendert_verlauf(const Spiel &s, const Mod &m);
 bool mod_an(const Spiel &s, const std::string &id);
 bool mod_erlaubt(const Spiel &s, const std::string &id, std::string &grund);
 std::vector<std::string> mods_reihenfolge(const Spiel &s);  // unterste zuerst, im Spiel gewinnt die spätere

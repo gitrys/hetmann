@@ -47,5 +47,7 @@ bool ist_programmordner(const fs::path &p);     // "Program Files"
 std::string dos_pfad(const fs::path &p);        // für die dosbox.conf, in der Zeichentabelle des Systems
 int bildschirm_breite();
 int bildschirm_hoehe();
+struct Flaeche { int x = 0, y = 0, breite = 0, hoehe = 0; };
+Flaeche arbeitsflaeche(int x, int y);       // Bildschirm an dieser Stelle ohne Taskleiste, Breite 0 = unbekannt
 
 }

@@ -55,6 +55,12 @@ export component Hetmann inherits Window {
     min-width: 1180px; min-height: 640px;
     forward-focus: tasten;
 
+    // Breite, Höhe und Skalierung des Fensters: dann passt der Starter die Größe der Oberfläche an
+    property <length> pixel: 1phx;
+    changed width => { App.fenster-geaendert(); }
+    changed height => { App.fenster-geaendert(); }
+    changed pixel => { App.fenster-geaendert(); }
+
     tasten := FocusScope {
         key-pressed(e) => {
             if (e.text == Key.Escape) {
@@ -63,6 +69,9 @@ export component Hetmann inherits Window {
                 else { App.alles = false; App.seite = Seite.keine; App.zeile = -1; }
                 return accept;
             }
+            if (e.modifiers.control && (e.text == "+" || e.text == "=")) { App.zoome(1); return accept; }
+            if (e.modifiers.control && e.text == "-") { App.zoome(-1); return accept; }
+            if (e.modifiers.control && e.text == "0") { App.zoome(0); return accept; }
             return reject;
         }
         if App.design == 0: Gemaelde { width: 100%; height: 100%; }
@@ -71,10 +80,11 @@ export component Hetmann inherits Window {
 
         if App.rad: Ebene {
             Rectangle {
-                width: 820px; height: inhalt.preferred-height;
+                width: 820px; height: min(parent.height, inhalt.preferred-height);
                 background: Stil.tafel; border-width: 1px; border-color: Stil.rand;
                 TouchArea { }
-                inhalt := VerticalLayout {
+                Flickable { viewport-height: inhalt.preferred-height; interactive: false; inhalt := VerticalLayout {
+                    width: 820px; x: 0px;
                     padding: 40px; padding-top: 26px; padding-bottom: 24px;
                     HorizontalLayout {
                         T { text: "Optionen des Starters"; font-family: Stil.titel; font-size: 34px; horizontal-stretch: 1; }
@@ -82,8 +92,10 @@ export component Hetmann inherits Window {
                     }
                     T { text: "Aussehen"; font-weight: Stil.fett; height: 42px; }
                     HorizontalLayout { spacing: 14px; Aussehen { nr: 0; text: "Gemälde"; } Aussehen { nr: 1; text: "Drei Tafeln"; } Aussehen { nr: 2; text: "Heldenbrief"; } }
+                    T { text: "Größe der Oberfläche"; font-weight: Stil.fett; height: 42px; vertical-alignment: bottom; }
+                    HorizontalLayout { height: 32px; alignment: start; spacing: 20px; for w[i] in App.groessen: Option { height: 32px; w: w; geklickt => { App.waehle-groesse(i); } } }
                     HorizontalLayout {
-                        padding-top: 10px; spacing: 40px;
+                        padding-top: 6px; spacing: 40px;
                         VerticalLayout {
                             alignment: start; horizontal-stretch: 1;
                             T { text: "Beim Öffnen zeigen"; font-weight: Stil.fett; height: 38px; }
@@ -103,10 +115,10 @@ export component Hetmann inherits Window {
                             T { text: s.ordner; color: Stil.matt; overflow: elide; horizontal-stretch: 1; min-width: 100px; }
                             Verweis { width: 80px; seite: right; text: s.bereit ? "Ändern …" : "Wählen …"; geklickt => { App.waehle-ordner(i); } }
                         }
-                        Rectangle { height: 1px; background: Stil.rand; }
+                        Rectangle { height: max(1px, 1phx); background: Stil.rand; }
                     }
                     T { text: App.fassung; font-size: 13px; color: Stil.matt; height: 34px; vertical-alignment: bottom; }
-                }
+                } }
             }
         }
 

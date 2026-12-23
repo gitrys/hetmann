@@ -4,6 +4,7 @@
 #include "spiele_json.h"
 #include <algorithm>
 #include <fstream>
+#include <regex>
 #include <sstream>
 
 using json = nlohmann::ordered_json;
@@ -128,6 +129,8 @@ static bool lies_extra(const json &j, bool fest, Extra &x) {
     x.schalter = wort(j, "schalter"); x.endung = wort(j, "endung"); x.standardpfad = wort(j, "standardpfad");
     x.nicht_bei_original = haken(j, "nicht_bei_original");
     x.auch_dosbox = haken(j, "auch_dosbox");
+    x.aendert_spielverlauf = haken(j, "aendert_spielverlauf");
+    x.fest = fest;
     std::string art = wort(j, "art", "haken");
     if (art == "haken") x.art = Extra::Haken;
     else if (art == "auswahl") x.art = Extra::Auswahl;
@@ -148,8 +151,8 @@ static bool lies_extra(const json &j, bool fest, Extra &x) {
 
 static void lies_extras(Spiel &s) {
     s.extras.clear();
-    fs::path datei = s.programm / "extras.json";
-    if (s.programm.empty() || !ist_datei(datei)) datei.clear();
+    fs::path datei = s.custom / "extras.json";
+    if (s.custom.empty() || !ist_datei(datei)) datei.clear();
     if (!datei.empty()) {
         json j = lies_json(datei);
         if (j.is_object()) if (auto e = j.find("extras"); e != j.end() && e->is_array())
@@ -183,7 +186,13 @@ void setze_extra(Spiel &s, const Extra &x, const std::string &wert) {
 fs::path extra_pfad(const Spiel &s, const Extra &x) {
     std::string w = extra_wert(s, x);
     if (!w.empty()) return voll(w);
-    return x.standardpfad.empty() || s.programm.empty() ? fs::path() : s.programm / pfad(x.standardpfad);
+    return x.standardpfad.empty() || s.custom.empty() ? fs::path() : s.custom / pfad(x.standardpfad);
+}
+
+bool extra_gilt(const Spiel &s, const Extra &x) {
+    if (x.nicht_bei_original && s.wahl.stufe == Original) return false;
+    if (!x.fest) return s.custom_gilt() && s.koennen.extras.count(x.schalter);
+    return s.wahl.art != Browser && (s.wahl.art != DOSBox || x.auch_dosbox);
 }
 
 bool extra_pfad_ok(const Spiel &s, const Extra &x) {
@@ -213,14 +222,15 @@ static const Extra::Wert *klang_eintrag(const Spiel &s, const std::string &musik
 }
 
 bool klang_vorhanden(const Spiel &s, const std::string &musik) {
-    return (musik != "soundfont" && musik != "mt32") || klang_eintrag(s, musik);
+    if (musik != "soundfont" && musik != "mt32") return true;
+    return s.wahl.art != Nativ && s.koennen.klang.count(musik) && klang_eintrag(s, musik);
 }
 
 bool klang_bereit(const Spiel &s, const std::string &musik) {
     if (musik == "cd") return ist_datei(voll(s.wahl.cue)) || hat_cd_musik(s);
     if (musik == "soundfont" || musik == "mt32") {
         const Extra::Wert *w = klang_eintrag(s, musik);
-        return w && wert_verfuegbar(s, *w);
+        return w && klang_vorhanden(s, musik) && wert_verfuegbar(s, *w);
     }
     return true;
 }
@@ -232,11 +242,27 @@ std::string klang(const Spiel &s) {
 
 // ---------------------------------------------------------------- Mods
 
-fs::path mods_ordner(const Spiel &s) { return (s.programm.empty() ? system_::programmordner() : s.programm) / "mods"; }
+fs::path mods_ordner(const Spiel &s) { return s.custom.empty() ? fs::path() : s.custom / "mods"; }
 
 static bool mod_id_ok(const std::string &id) {
     if (id.empty() || id.size() > 40) return false;
     return std::all_of(id.begin(), id.end(), [](unsigned char c) { return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '-'; });
+}
+
+// Welche Regeln ein Skript ändert, steht in Aufrufen wie bei("abenteuerpunkte", ...)
+static std::set<std::string> lua_regeln(const std::string &skript) {
+    static const std::map<std::string, std::string> namen{
+        {"abenteuerpunkte", "Abenteuerpunkte"}, {"held_schaden", "Schaden an Helden"}, {"gegner_schaden", "Schaden an Gegnern"},
+        {"talentprobe", "Talentproben"}, {"eigenschaftsprobe", "Eigenschaftsproben"}, {"zauberprobe", "Zauberproben"}};
+    static const std::regex aufruf(R"re((^|[^\w])bei\s*\(?\s*["'](\w+)["'])re");
+    std::set<std::string> r;
+    std::istringstream zeilen(skript);
+    for (std::string z; std::getline(zeilen, z);) {
+        z = z.substr(0, z.find("--"));
+        for (std::sregex_iterator i(z.begin(), z.end(), aufruf), ende; i != ende; ++i)
+            if (auto n = namen.find((*i)[2]); n != namen.end()) r.insert(n->second);
+    }
+    return r;
 }
 
 static bool lies_mod(const fs::path &ordner, Mod &m) {
@@ -252,6 +278,7 @@ static bool lies_mod(const fs::path &ordner, Mod &m) {
             m.einzeln.insert(k);
         }
     if (m.name.empty()) return false;
+    if (fs::path lua = ordner / "skript.lua"; ist_datei(lua)) { m.skript = true; m.regeln = lua_regeln(lies(lua)); }
     for (auto &p : inhalt(ordner / "dateien")) if (ist_datei(p)) m.dateien.insert(gross(text(p.filename())));
     for (auto &p : inhalt(ordner / "texte")) {
         std::string name = gross(text(p.filename()));
@@ -272,7 +299,6 @@ static bool lies_mod(const fs::path &ordner, Mod &m) {
 // Reihenfolge und Haken bleiben, neue Mods kommen ausgeschaltet ans Ende
 static void lies_mods(Spiel &s) {
     s.mods.clear();
-    if (!s.hat_mods()) return;
     for (auto &p : inhalt(mods_ordner(s))) {
         Mod m;
         m.id = text(p.filename());
@@ -283,6 +309,18 @@ static void lies_mods(Spiel &s) {
     for (auto &m : s.wahl.mods) if (s.mods.count(m.first) && schon.insert(m.first).second) neu.push_back(m);
     for (auto &[id, m] : s.mods) if (schon.insert(id).second) neu.push_back({id, false});
     s.wahl.mods = neu;
+}
+
+bool mod_gilt(const Spiel &s, const Mod &m) {
+    if (!s.custom_gilt() || !s.koennen.mods) return false;
+    // Ein Skript läuft nicht in Original. Bringt die Mod noch etwas anderes mit, gilt wenigstens das
+    return !m.skript || s.koennen.lua || !m.dateien.empty() || !m.einzeln.empty();
+}
+
+bool mod_aendert_verlauf(const Spiel &s, const Mod &m) {
+    if (m.skript) return true;
+    for (auto &x : s.extras) if (auto i = m.schalter.find(x.schalter); x.aendert_spielverlauf && i != m.schalter.end() && i->second == "1") return true;
+    return false;
 }
 
 bool mod_an(const Spiel &s, const std::string &id) {
@@ -316,7 +354,7 @@ std::vector<std::string> mods_reihenfolge(const Spiel &s) {
     std::string grund;
     for (size_t i = s.wahl.mods.size(); i-- > 0;) {
         auto &[id, an] = s.wahl.mods[i];
-        if (an && s.mods.count(id) && mod_erlaubt(s, id, grund)) r.push_back(id);
+        if (an && s.mods.count(id) && mod_gilt(s, s.mods.at(id)) && mod_erlaubt(s, id, grund)) r.push_back(id);
     }
     return r;
 }
@@ -344,8 +382,10 @@ std::string mod_konflikte(const Spiel &s, const std::string &id) {
         else {
             auto u = ueberschneidung(m, n);
             if (u.empty()) u = ueberschneidung(n, m);
-            if (u.empty()) continue;
-            was = kurzfassung(u);
+            // Skripte zur selben Regel überstimmen sich nicht, sie rechnen nacheinander
+            for (auto &g : m.regeln) if (u.empty() && n.regeln.count(g)) { was = g + ", beide zählen"; break; }
+            if (u.empty() && was.empty()) continue;
+            if (!u.empty()) was = kurzfassung(u);
         }
         r += (r.empty() ? "" : ", ") + mod_name(s, anderer) + " (" + was + ")";
     }
@@ -357,7 +397,7 @@ std::string mod_status(const Spiel &s, const std::string &id, ModStand &stand) {
     stand = ModStand::Gesperrt;
     if (!mod_erlaubt(s, id, grund)) return grund;
     stand = ModStand::Ruhig;
-    if (!mod_an(s, id)) return "Aus";
+    if (!mod_an(s, id)) return "";
     auto ids = mods_reihenfolge(s);
     size_t ich = std::find(ids.begin(), ids.end(), id) - ids.begin();
     for (size_t i = ids.size(); i-- > 0;) {
@@ -369,9 +409,9 @@ std::string mod_status(const Spiel &s, const std::string &id, ModStand &stand) {
             stand = ModStand::Ueberstimmt;
             return mod_name(s, ids[i]) + " gewinnt bei " + kurzfassung(u);
         }
-        if (gewinnt.empty()) gewinnt = "An, gewinnt gegen " + mod_name(s, ids[i]);
+        if (gewinnt.empty()) gewinnt = "Gewinnt gegen " + mod_name(s, ids[i]);
     }
-    return gewinnt.empty() ? "An" : gewinnt;
+    return gewinnt;
 }
 
 // ---------------------------------------------------------------- Spiele suchen
@@ -401,11 +441,38 @@ static void sammle_ordner(const fs::path &p, int tiefe, std::vector<fs::path> &r
     if (tiefe > 0) for (auto &u : inhalt(p)) if (ist_ordner(u) && r.size() < 3000) sammle_ordner(u, tiefe - 1, r);
 }
 
-static fs::path programm_in(const Spiel &s, const fs::path &ordner) {
+/* Sucht die Kennung in einer Spiel-EXE. Das Ergebnis bleibt gemerkt, bis sich die Datei ändert.
+ * Unsere älteren EXEs haben noch keine Kennung, man erkennt sie an den Schaltern der Extras. */
+static const Koennen &lies_exe(const fs::path &p) {
+    struct Eintrag { fs::file_time_type zeit; Koennen k; };
+    static std::map<fs::path, Eintrag> gemerkt;
+    std::error_code ec;
+    auto zeit = fs::last_write_time(p, ec);
+    if (auto i = gemerkt.find(p); i != gemerkt.end() && i->second.zeit == zeit) return i->second.k;
+    Koennen k;
+    const std::string exe = lies(p, 64 << 20), marke = "DSA-KENNUNG:";
+    k.eigene = exe.find("DSA_EXTRA_") != std::string::npos;
+    if (size_t a = exe.find(marke + "{"); a != std::string::npos) {
+        a += marke.size();
+        json j = json::parse(exe.substr(a, std::min(exe.find('\0', a) - a, (size_t)4096)), nullptr, false);
+        if (j.is_object()) {
+            k.kennung = k.eigene = true;
+            k.mods = (int)zahl(j, "mods");
+            k.lua = (int)zahl(j, "lua");
+            for (auto &w : liste(j, "klang")) k.klang.insert(w);
+            for (auto &w : liste(j, "extras")) k.extras.insert(w);
+        }
+    }
+    return (gemerkt[p] = {zeit, k}).k;
+}
+
+// Der Ordner, falls dort MiauKuhs EXEs liegen oder, mit custom, unsere
+static fs::path programm_in(const Spiel &s, const fs::path &ordner, bool custom) {
+    auto passt = [&](const fs::path &p) { return ist_datei(p) && (custom ? lies_exe(p).kennung : !lies_exe(p).eigene); };
     for (auto &n : {s.exe[Alles], s.exe[Wichtig], s.exe[Original], s.exe_standard}) {
-        if (ist_datei(finde(ordner, n))) return ordner;
+        if (passt(finde(ordner, n))) return ordner;
 #ifndef _WIN32
-        if (n.size() > 4 && ist_datei(finde(ordner, n.substr(0, n.size() - 4)))) return ordner;
+        if (n.size() > 4 && passt(finde(ordner, n.substr(0, n.size() - 4)))) return ordner;
 #endif
     }
     return {};
@@ -415,9 +482,9 @@ fs::path Spiel::exe_datei() const {
     std::vector<std::string> namen{exe[wahl.stufe]};
     if (wahl.stufe == Alles) namen.push_back(exe_standard);
     for (auto &n : namen) {
-        fs::path p = finde(programm, n);
+        fs::path p = finde(ordner(), n);
 #ifndef _WIN32
-        if (p.empty() && n.size() > 4) p = finde(programm, n.substr(0, n.size() - 4));
+        if (p.empty() && n.size() > 4) p = finde(ordner(), n.substr(0, n.size() - 4));
 #endif
         if (ist_datei(p)) return p;
     }
@@ -429,7 +496,13 @@ void Kern::suchen(Spiel &s) {
     if (!s.wahl.programmordner.empty()) orte.push_back(voll(s.wahl.programmordner));
     for (auto &o : s.programm_ordner) orte.push_back(voll(o));
     s.programm.clear();
-    for (auto &o : orte) if (!(s.programm = programm_in(s, o)).empty()) break;
+    for (auto &o : orte) if (!(s.programm = programm_in(s, o, false)).empty()) break;
+
+    orte.clear();
+    for (auto &o : {s.wahl.customordner, s.wahl.programmordner}) if (!o.empty()) orte.push_back(voll(o));
+    for (auto &o : s.custom_ordner) orte.push_back(voll(o));
+    s.custom.clear();
+    if (s.hat_custom()) for (auto &o : orte) if (!(s.custom = programm_in(s, o, true)).empty()) break;
 
     s.daten.clear();
     s.falsche_fassung = false;
@@ -453,6 +526,17 @@ void Kern::suchen(Spiel &s) {
     }
     lies_extras(s);
     lies_mods(s);
+    lies_koennen(s);
+}
+
+void Kern::lies_koennen(Spiel &s) {
+    s.koennen = {};
+    if (s.custom.empty()) return;
+    Startart art = s.wahl.art;
+    s.wahl.art = Custom;
+    fs::path exe = s.exe_datei();
+    s.wahl.art = art;
+    if (!exe.empty()) s.koennen = lies_exe(exe);
 }
 
 std::string Kern::spielordner_gewaehlt(const fs::path &ordner, int fuer) {
@@ -485,18 +569,21 @@ std::string Kern::spielordner_gewaehlt(const fs::path &ordner, int fuer) {
 std::string Kern::programm_gewaehlt(const fs::path &ordner, Spiel &s) {
     std::vector<fs::path> orte;
     sammle_ordner(ordner, 3, orte);
-    for (auto &o : orte) if (!programm_in(s, o).empty()) {
-        s.wahl.programmordner = text(o);
+    const bool custom = s.wahl.art == Custom;
+    for (auto &o : orte) if (!programm_in(s, o, custom).empty()) {
+        (custom ? s.wahl.customordner : s.wahl.programmordner) = text(o);
         suchen(s);
         return "";
     }
+    for (auto &o : orte) if (ist_datei(finde(o, s.exe[Alles])))
+        return custom ? "Dort liegt eine andere Fassung. Für „Custom“ braucht es unsere Custom-EXEs." : "Dort liegt eine Custom-Fassung. „Nativ“ startet nur die EXEs von MiauKuh.";
     return "In diesem Ordner liegt keine " + s.exe[Alles] + ".";
 }
 
 // ---------------------------------------------------------------- Einstellungen
 
 static const char *STUFEN[] = {"original", "wichtig", "alles"};
-static const char *ARTEN[] = {"nativ", "dosbox", "browser", "remaster"};
+static const char *ARTEN[] = {"nativ", "custom", "dosbox", "browser", "remaster"};
 static const char *DESIGNS[] = {"gemaelde", "tafeln", "heldenbrief"};
 
 template <size_t N> static int stelle(const char *(&namen)[N], const std::string &s, int sonst) {
@@ -517,7 +604,7 @@ void Kern::laden() {
         s.id = wort(j, "id"); s.name = wort(j, "name"); s.kurz = wort(j, "kurz"); s.jahr = wort(j, "jahr"); s.teil = (int)zahl(j, "teil");
         for (int i = 0; i < 3; ++i) s.exe[i] = wort(j["exe"], STUFEN[i]);
         s.exe_standard = wort(j["exe"], "standard");
-        s.programm_ordner = liste(j, "programm_ordner"); s.spiel_ordner = liste(j, "spiel_ordner"); s.dos_ordner = liste(j, "dos_ordner");
+        s.programm_ordner = liste(j, "programm_ordner"); s.custom_ordner = liste(j, "custom_ordner"); s.spiel_ordner = liste(j, "spiel_ordner"); s.dos_ordner = liste(j, "dos_ordner");
         s.pflichtdateien = liste(j, "pflichtdateien");
         s.original_exe = wort(j, "original_exe"); s.original_md5 = wort(j, "original_md5"); s.original_groesse = zahl(j, "original_groesse");
         if (auto g = j.find("groessen"); g != j.end()) for (auto &[n, v] : g->items()) s.groessen[n] = v.get<long>();
@@ -536,6 +623,7 @@ void Kern::laden() {
         einst.beim_oeffnen = wort(j, "beim_oeffnen", "zuletzt");
         einst.zuletzt = wort(j, "zuletzt");
         einst.schliessen = haken(j, "nach_dem_start_schliessen");
+        einst.groesse = (int)zahl(j, "groesse"); if (einst.groesse) einst.groesse = std::clamp(einst.groesse, 50, 200);
         einst.breite = (int)zahl(j, "breite"); einst.hoehe = (int)zahl(j, "hoehe");
         auto alle = j.find("spiele");
         for (Spiel &s : spiele) {
@@ -551,6 +639,9 @@ void Kern::laden() {
             s.wahl.probenlog = haken(w, "probenlog");
             s.wahl.spielordner = wort(w, "spielordner");
             s.wahl.programmordner = wort(w, "programmordner");
+            s.wahl.customordner = wort(w, "customordner");
+            for (auto &m : liste(w, "gesichert")) s.wahl.gesichert.insert(m);
+            if (s.wahl.art == Custom && !s.hat_custom()) s.wahl.art = Nativ;
             if (auto x = w.find("extras"); x != w.end() && x->is_object()) for (auto &[n, v] : x->items()) if (v.is_string()) s.wahl.extras[n] = v.get<std::string>();
             if (auto m = w.find("mods"); m != w.end() && m->is_array())
                 for (auto &e : *m) if (e.is_object() && mod_id_ok(wort(e, "id"))) s.wahl.mods.push_back({wort(e, "id"), haken(e, "an")});
@@ -565,6 +656,7 @@ void Kern::speichern() {
     j["beim_oeffnen"] = einst.beim_oeffnen;
     j["zuletzt"] = einst.zuletzt;
     j["nach_dem_start_schliessen"] = einst.schliessen;
+    j["groesse"] = einst.groesse;
     j["breite"] = einst.breite; j["hoehe"] = einst.hoehe;
     for (const Spiel &s : spiele) {
         json w;
@@ -572,7 +664,8 @@ void Kern::speichern() {
         w["fenster"] = s.wahl.fenster; w["skalierung"] = s.wahl.skalierung;
         w["musik"] = s.wahl.musik; w["cue"] = s.wahl.cue;
         w["intro"] = s.wahl.intro; w["probenlog"] = s.wahl.probenlog;
-        w["spielordner"] = s.wahl.spielordner; w["programmordner"] = s.wahl.programmordner;
+        w["spielordner"] = s.wahl.spielordner; w["programmordner"] = s.wahl.programmordner; w["customordner"] = s.wahl.customordner;
+        w["gesichert"] = s.wahl.gesichert;
         w["extras"] = json::object();
         for (auto &[n, v] : s.wahl.extras) w["extras"][n] = v;
         w["mods"] = json::array();

@@ -65,35 +65,65 @@ static void probenlog(const Spiel &s, const fs::path &programm, const fs::path &
 static fs::path speicherordner(const Spiel &s) {
     fs::path p = s.daten;
     if (std::string v = system_::umgebung("DSA_SAVE_DIR"); !v.empty()) p = pfad(v);
-    else if (!beschreibbar(p)) p = (beschreibbar(s.programm) ? s.programm : system_::einstellungsordner() / s.id) / "Spielstaende";
+    else if (!beschreibbar(p)) p = (beschreibbar(s.ordner()) ? s.ordner() : system_::einstellungsordner() / s.id) / "Spielstaende";
     ordner_anlegen(p / "TEMP");
     if (s.teil >= 2) { ordner_anlegen(p / "GAMES"); ordner_anlegen(p / "CTEMP"); }
     return p;
+}
+
+/* Was eine Mod mit eigenen Regeln bewirkt, bleibt im Spielstand. Vor dem ersten Start mit einer solchen Mod
+ * kommen deshalb alle Spielstände nach Spielstand_Sicherungen/<Zeit>. false = das hat nicht geklappt. */
+static bool sichere_spielstaende(const Spiel &s, const fs::path &speicher, std::set<std::string> &gesichert) {
+    for (auto &id : mods_reihenfolge(s)) if (mod_aendert_verlauf(s, s.mods.at(id)) && !s.wahl.gesichert.count(id)) gesichert.insert(id);
+    for (const Extra &x : s.extras)
+        if (x.aendert_spielverlauf && extra_gilt(s, x) && extra_wert(s, x) == "1" && !s.wahl.gesichert.count("extra:" + x.id)) gesichert.insert("extra:" + x.id);
+    if (gesichert.empty()) return true;
+    char zeit[32];
+    time_t t = time(nullptr);
+    strftime(zeit, sizeof zeit, "%Y-%m-%d_%H-%M-%S", localtime(&t));
+    const fs::path ziel = speicher / "Spielstand_Sicherungen" / zeit;
+    for (std::string unter : {"", "Weitere_Spielstaende"}) {
+        fs::path von = unter.empty() ? speicher : speicher / unter;
+        std::error_code ec;
+        if (!ist_ordner(von)) continue;
+        fs::directory_iterator i(von, ec), ende;
+        for (; !ec && i != ende; i.increment(ec)) {
+            const std::string e = endung(i->path());        // .MOD: was sich Lua-Skripte zu einem Spielstand merken
+            if (e != ".GAM" && e != ".NAM" && e != ".CHR" && e != ".MOD") continue;
+            if (!kopiere(i->path(), ziel / unter / i->path().filename())) return false;
+        }
+        if (ec) return false;
+    }
+    return true;
 }
 
 static Startergebnis starte_nativ(const Spiel &s) {
     Startergebnis r;
     const Wahl_ &w = s.wahl;
     fs::path exe = s.exe_datei();
-    if (exe.empty()) return {"„" + s.exe[w.stufe] + "“ fehlt.", {}, {}};
+    if (exe.empty()) return {"„" + s.exe[w.stufe] + "“ fehlt.", {}, {}, {}};
     fs::path speicher = speicherordner(s);
     spielstaende_mitnehmen(s, speicher);
 
-    r.absturz = {s.programm / "absturz.log", speicher / "absturz.log"};
+    if (!sichere_spielstaende(s, speicher, r.gesichert))
+        return {"Die Spielstände ließen sich nicht sichern. Das ist vor dem ersten Start mit Mods oder Extras nötig, die den Spielverlauf ändern.", {}, {}, {}};
+
+    r.absturz = {s.ordner() / "absturz.log", speicher / "absturz.log"};
     std::error_code ec;
     for (auto &p : r.absturz) fs::remove(p, ec);
-    probenlog(s, s.programm, speicher);
+    probenlog(s, s.ordner(), speicher);
 
     bool voll = w.fenster == "vollbild";
     Auftrag a;
     a.programm = exe;
-    a.arbeitsordner = s.teil == 3 ? s.programm : speicher;
+    a.arbeitsordner = s.teil == 3 ? s.ordner() : speicher;
     a.umgebung = {
         {"DSA_GAMEDIR", text(s.daten)}, {"DSA_GAME_DIR", text(s.daten)}, {"SPIELPFAD", text(s.daten)}, {"DSA_SAVE_DIR", text(speicher)},
         {"DSA_INTRO", w.intro ? "1" : "0"}, {"RIVA_SKIP_INTRO", w.intro ? "0" : "1"},
         {"DSA_FENSTER", w.fenster}, {"DSA_SKALIERUNG", w.skalierung}, {"DSA_FULLSCREEN", voll ? "1" : "0"},
         {"PROBENLOG", w.probenlog && w.stufe != Original ? "1" : "0"}};
     for (const Extra &x : s.extras) {
+        if (!x.fest && !extra_gilt(s, x)) continue;     // MiauKuhs EXEs bekommen nichts von unseren Extras zu sehen
         std::string v = extra_wert(s, x);
         if (x.art == Extra::Pfad && !v.empty()) v = text(extra_pfad(s, x));
         a.umgebung[x.schalter] = v;
@@ -102,7 +132,7 @@ static Startergebnis starte_nativ(const Spiel &s) {
         std::string k = klang(s);
         a.umgebung["DSA_MUSIC"] = k == "aus" ? "off" : k == "adlib" ? "opl" : k == "cd" ? "cd" : "gm";
         a.umgebung["DSA_CUE"] = w.cue;
-        if (s.extra("klang")) a.umgebung["DSA_EXTRA_KLANG"] = k == "soundfont" || k == "mt32" ? k : "windows";
+        if (s.koennen.klang.count(k) && s.wahl.art == Custom) a.umgebung["DSA_EXTRA_KLANG"] = k;
     }
     // Mods nach den Extras: schaltet eine Mod etwas ein, gilt das auch, wenn das Extra aus ist
     std::string ids;
@@ -156,14 +186,14 @@ static bool patche(const fs::path &skript, const fs::path &daten, const std::str
 static Startergebnis starte_dosbox(const Spiel &s) {
     const Wahl_ &w = s.wahl;
 #ifndef _WIN32
-    return {"Der Start in DOSBox geht bisher nur unter Windows.", {}, {}};
+    return {"Der Start in DOSBox geht bisher nur unter Windows.", {}, {}, {}};
 #endif
     fs::path gog;
     std::vector<fs::path> orte{s.daten, s.daten.parent_path()};
     for (auto &o : system_::gog_ordner()) orte.push_back(o);
     for (auto &o : s.spiel_ordner) orte.push_back(pfad(o));
     for (auto &o : orte) if (ist_datei(finde(o, "DOSBOX/DOSBox.exe"))) { gog = o; break; }
-    if (gog.empty()) return {"DOSBox fehlt. Sie liegt normalerweise im Ordner der GOG-Fassung unter DOSBOX.", {}, {}};
+    if (gog.empty()) return {"DOSBox fehlt. Sie liegt normalerweise im Ordner der GOG-Fassung unter DOSBOX.", {}, {}, {}};
 
     fs::path bau = system_::einstellungsordner() / "DOS" / s.id, lauf = bau / stufe_ordner(w.stufe);
     ordner_anlegen(lauf);
@@ -180,14 +210,14 @@ static Startergebnis starte_dosbox(const Spiel &s) {
         if (skript.empty() && !s.programm.empty())
             for (auto &o : {s.programm / "Patch", s.programm.parent_path() / "DOS" / "Patch", s.programm.parent_path() / "Patch"})
                 if (ist_datei(o / "patchen.ps1")) { skript = o / "patchen.ps1"; break; }
-        if (skript.empty()) return {"Für Fixes in DOSBox fehlt der DOS-Patch von MiauKuh (Ordner „" + s.dos_ordner[0] + "“). Mit der Grundversion Original geht es ohne ihn.", {}, {}};
+        if (skript.empty()) return {"Für Fixes in DOSBox fehlt der DOS-Patch von MiauKuh (Ordner „" + s.dos_ordner[0] + "“). Mit der Grundversion Original geht es ohne ihn.", {}, {}, {}};
         std::error_code ec;
         fs::path ziel = bau / fix;
         if (!ist_datei(ziel) || fs::last_write_time(ziel, ec) < fs::last_write_time(skript, ec)) {
             fs::remove(ziel, ec);
             bool ok = patche(skript, s.daten, s.original_exe, bau, s.teil == 1 ? "BLADEM_FIX_*.ndp" : "");
             if (ok && s.teil == 1) patche(skript, s.daten, "SCHICK.DAT", bau, "SCHICK.DAT.ndp");
-            if (!ok || !ist_datei(ziel)) return {"Die DOS-Fassung mit Fixes ließ sich nicht erzeugen.", {}, {}};
+            if (!ok || !ist_datei(ziel)) return {"Die DOS-Fassung mit Fixes ließ sich nicht erzeugen.", {}, {}, {}};
         }
     }
 
@@ -199,7 +229,7 @@ static Startergebnis starte_dosbox(const Spiel &s) {
     ordner_anlegen(spielen / "TEMP");
     if (s.teil >= 2) { ordner_anlegen(spielen / "GAMES"); ordner_anlegen(spielen / "CTEMP"); }
 
-    if (!kopiere(w.stufe == Original ? finde(s.daten, s.original_exe) : bau / fix, lauf / programm)) return {"Das DOS-Programm ließ sich nicht kopieren.", {}, {}};
+    if (!kopiere(w.stufe == Original ? finde(s.daten, s.original_exe) : bau / fix, lauf / programm)) return {"Das DOS-Programm ließ sich nicht kopieren.", {}, {}, {}};
     if (s.teil == 1 && w.stufe != Original && ist_datei(bau / "SCHICK.DAT")) {
         // Die gepatchten Daten liegen unter eigenem Namen daneben, die EXE bekommt den gleich langen Namen eingetragen
         kopiere(bau / "SCHICK.DAT", spielen / "SCHICK.FIX");
@@ -246,7 +276,7 @@ static Startergebnis starte_dosbox(const Spiel &s) {
     if (s.teil == 1 && w.intro) c << "if exist INTRO.EXE intro\n";
     c << befehl << "\nexit\n";
     fs::path conf = bau / "dosbox.conf";
-    if (!schreibe(conf, c.str())) return {"Die Einstellungen für DOSBox ließen sich nicht schreiben.", {}, {}};
+    if (!schreibe(conf, c.str())) return {"Die Einstellungen für DOSBox ließen sich nicht schreiben.", {}, {}, {}};
 
     Auftrag a;
     a.programm = finde(gog, "DOSBOX/DOSBox.exe");
