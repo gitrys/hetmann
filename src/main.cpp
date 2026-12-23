@@ -1,6 +1,7 @@
 // Verbindet den Kern mit der Oberfläche in ui/. Nach jeder Änderung rechnet zeige() die ganze Anzeige neu aus.
 #include "hetmann.h"
 #include "start.h"
+#include <chrono>
 #include <cmath>
 #include <thread>
 
@@ -77,6 +78,7 @@ private:
     slint::Timer waechter_, ordner_;
     std::pair<const Spiel *, std::vector<fs::file_time_type>> ordnerstand_;
     bool startet_ = false;
+    const std::chrono::steady_clock::time_point geoeffnet_ = std::chrono::steady_clock::now();
     float system_faktor_ = 0, faktor_ = 0;  // Skalierung von Windows und die, die wir daraus gemacht haben
     std::function<void()> aktion_;          // Knopf in der Meldung
 
@@ -108,16 +110,17 @@ private:
         auto g = fenster.size();
         if (!g.width || !g.height || fenster.is_minimized()) return;
         const float jetzt = fenster.scale_factor();
-        const bool erstes = system_faktor_ == 0;
-        if (std::abs(jetzt - faktor_) > 0.001f) system_faktor_ = jetzt;     // Start, anderer Bildschirm oder Windows-Skalierung geändert
+        const bool wechsel = std::abs(jetzt - faktor_) > 0.001f;            // Start, anderer Bildschirm oder Windows-Skalierung geändert
+        if (wechsel) system_faktor_ = jetzt;
 
         const bool frei = !fenster.is_maximized() && !fenster.is_fullscreen();
         const auto ort = fenster.position();
         const auto platz = system_::arbeitsflaeche(ort.x + (int)g.width / 2, ort.y + (int)g.height / 2);
         const float titel = 40 * system_faktor_;
-        if (erstes && frei && platz.breite && ((int)g.width > platz.breite || g.height + titel > platz.hoehe)) {
+        if (wechsel && frei && platz.breite && ((int)g.width > platz.breite || g.height + titel > platz.hoehe)) {
             g = slint::PhysicalSize({std::min<uint32_t>(g.width, platz.breite), std::min<uint32_t>(g.height, (uint32_t)(platz.hoehe - titel))});
-            fenster.set_position(slint::PhysicalPosition({platz.x, platz.y}));
+            // Nur beim Start, sonst risse es der Maus das Fenster beim Ziehen auf einen anderen Bildschirm weg
+            if (std::chrono::steady_clock::now() - geoeffnet_ < std::chrono::seconds(3)) fenster.set_position(slint::PhysicalPosition({platz.x, platz.y}));
         }
 
         float ziel;

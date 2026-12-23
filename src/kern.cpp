@@ -467,8 +467,8 @@ static const Koennen &lies_exe(const fs::path &p) {
 }
 
 // Der Ordner, falls dort MiauKuhs EXEs liegen oder, mit custom, unsere
-static fs::path programm_in(const Spiel &s, const fs::path &ordner, bool custom) {
-    auto passt = [&](const fs::path &p) { return ist_datei(p) && (custom ? lies_exe(p).kennung : !lies_exe(p).eigene); };
+static fs::path programm_in(const Spiel &s, const fs::path &ordner, bool custom, bool streng = false) {
+    auto passt = [&](const fs::path &p) { return ist_datei(p) && (custom ? lies_exe(p).kennung : streng ? !lies_exe(p).eigene : !lies_exe(p).kennung); };
     for (auto &n : {s.exe[Alles], s.exe[Wichtig], s.exe[Original], s.exe_standard}) {
         if (passt(finde(ordner, n))) return ordner;
 #ifndef _WIN32
@@ -496,7 +496,8 @@ void Kern::suchen(Spiel &s) {
     if (!s.wahl.programmordner.empty()) orte.push_back(voll(s.wahl.programmordner));
     for (auto &o : s.programm_ordner) orte.push_back(voll(o));
     s.programm.clear();
-    for (auto &o : orte) if (!(s.programm = programm_in(s, o, false)).empty()) break;
+    // Erst alles übergehen, was unsere Schalter enthält. Falls MiauKuh sie einmal übernimmt, zählt beim zweiten Mal nur noch die Kennung.
+    for (bool streng : {true, false}) for (auto &o : orte) if (s.programm.empty()) s.programm = programm_in(s, o, false, streng);
 
     orte.clear();
     for (auto &o : {s.wahl.customordner, s.wahl.programmordner}) if (!o.empty()) orte.push_back(voll(o));
