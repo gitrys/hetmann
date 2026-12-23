@@ -17,6 +17,8 @@ cmake -S "$ziel/quelle" -B "$ziel/bau-linux" "${optionen[@]}" -DCMAKE_INSTALL_PR
 cmake --build "$ziel/bau-linux"
 cmake --install "$ziel/bau-linux"
 
+# Kleiner statt schneller übersetzen, die EXE schrumpft dadurch deutlich
+export CARGO_PROFILE_RELEASE_OPT_LEVEL=s CARGO_PROFILE_RELEASE_LTO=true CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1
 cmake -S "$ziel/quelle" -B "$ziel/bau-win" "${optionen[@]}" -DCMAKE_INSTALL_PREFIX="$ziel/win" \
     -DCMAKE_TOOLCHAIN_FILE="$hier/mingw64.cmake" -DRust_CARGO_TARGET=x86_64-pc-windows-gnu \
     -DSLINT_COMPILER="$ziel/linux/bin/slint-compiler"
