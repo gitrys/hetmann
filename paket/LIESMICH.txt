@@ -1,4 +1,4 @@
-Hetmann 0.2.1, Testfassung
+Hetmann 0.2.2, Testfassung
 ==========================
 
 Ein zusätzlicher Starter für die Nordlandtrilogie. Er startet die nativen Ports

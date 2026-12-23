@@ -360,6 +360,7 @@ private:
         app_.set_hat_mods(!s.custom.empty());
         app_.set_mods_aus(aus);
         app_.set_mods_an(an);
+        app_.set_mods_mit_verlauf(std::any_of(zeilen.begin(), zeilen.end(), [](const ModZeile &z) { return z.verlauf; }));
     }
 
     // ------------------------------------------------ Eingaben
@@ -412,7 +413,6 @@ private:
 
         app_.on_waehle_klang([this](int i) {
             spiel().wahl.musik = KLAENGE[i];
-            klang_offen_ = wege_[i].empty() ? "" : KLAENGE[i];
             klang_hinweis_ = "";
             geaendert();
         });

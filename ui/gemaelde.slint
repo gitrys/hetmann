@@ -116,7 +116,7 @@ export component Gemaelde {
                     Zeile { nr: 1; name: "Fenster"; wert: App.gewaehlt(App.fenster); aus: App.fenster[0].aus; for w[i] in App.fenster: Punkt { w: w; geklickt => { App.waehle-fenster(i); } } }
                     Zeile { nr: 2; name: "Skalierung"; wert: App.gewaehlt(App.skalierung); aus: App.skalierung[0].aus; for w[i] in App.skalierung: Punkt { w: w; geklickt => { App.waehle-skalierung(i); } } }
                     if App.hat-klang: Zeile { name: "Musik"; weiter: true; wert: App.musik-name(); aus: App.klaenge[0].aus; geklickt => { App.seite = Seite.musik; } }
-                    if App.hat-lautstaerke: Zeile { nr: 4; name: "Soundeffekte"; wert: App.lautstaerke + " %"; aus: App.lautstaerke-aus; Lautstaerke { } }
+                    if App.hat-lautstaerke: Zeile { nr: 4; name: "Soundeffekte"; wert: App.lautstaerke + " % der Musik"; aus: App.lautstaerke-aus; Lautstaerke { } }
                     Zeile { name: "Intro"; direkt: true; wert: App.intro.an ? "Abspielen" : "Überspringen"; aus: App.intro.aus; geklickt => { App.klick-intro(); } }
                     Zeile { name: "Probenlog"; direkt: true; wert: App.probenlog.an ? "Anzeigen" : "Aus"; aus: App.probenlog.aus; geklickt => { App.klick-probenlog(); } }
                     if App.extras.length > 0: Zeile { name: "Extras"; weiter: true; wert: App.extras-an + " von " + App.extras-haken + " an"; geklickt => { App.seite = Seite.extras; } }
