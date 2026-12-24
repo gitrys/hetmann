@@ -10,15 +10,23 @@ eine eigene Fassung mit Extras und Mods.
 
 ## Loslegen
 
-Du brauchst die deutsche GOG-Fassung der Spiele und das [Paket von MiauKuh](https://github.com/MeowMuhMuhCow/nordlandtrilogie/releases) mit `NORDLANDTRILOGIE.EXE`. Beides ist nicht dabei.
+Du brauchst die deutsche GOG-Fassung der Spiele. Dazu kommt:
 
-1. Unter [Releases](https://github.com/gitrys/hetmann/releases) das neueste `Hetmann_….zip` laden und entpacken.
-2. `Hetmann.exe` und den Ordner `custom` zusammen in den Ordner legen, in dem `NORDLANDTRILOGIE.EXE` liegt.
-3. `Hetmann.exe` starten und auf „Spielen“ klicken. Für Extras und Mods vorher „Custom“ anklicken.
+- **Die Schicksalsklinge mit Custom:** nichts weiter, alles liegt im Zip.
+- **Nativ, für alle drei Teile:** die Windows-Ports von MiauKuh. Am bequemsten bekommt man sie zusammen im [Gesamtpaket](https://github.com/MeowMuhMuhCow/nordlandtrilogie/releases), einzeln geladene Ports gehen auch.
 
-Findet Hetmann ein Spiel nicht, fragt er nach dem Ordner. Die Programme haben kein Windows-Zertifikat, deshalb kann Windows beim ersten Start warnen.
+So geht es:
 
-Der bisherige Starter bleibt daneben, wie er ist. Hetmann übernimmt beim ersten Start dessen Einstellungen, ohne sie zu ändern.
+1. Unter [Releases](https://github.com/gitrys/hetmann/releases) das neueste `Hetmann_….zip` laden und in einen eigenen Ordner entpacken. `Hetmann.exe` und der Ordner `custom` bleiben zusammen.
+2. `Hetmann.exe` starten und „Nativ“ oder „Custom“ anklicken. Extras und Mods gibt es bei Custom.
+3. Auf „Spielen“ klicken. Findet Hetmann ein Spiel oder einen Port nicht, fragt er nach dem Ordner und merkt ihn sich.
+
+Ohne Nachfrage findet er die Ports, wenn `Hetmann.exe` und `custom` im Ordner des Gesamtpakets liegen, oder wenn die Ports neben `Hetmann.exe`
+in `Schicksalsklinge/Nativ`, `Sternenschweif/Nativ` und `Riva/Nativ` stecken.
+
+Die Programme haben kein Windows-Zertifikat, deshalb kann Windows beim ersten Start warnen.
+
+Wer schon den Starter von MiauKuh benutzt: Er bleibt, wie er ist. Liegt Hetmann im selben Ordner, übernimmt er beim ersten Start dessen Einstellungen, ohne sie zu ändern.
 
 > **Stand:** Testfassung, geprüft vor allem unter Linux mit Wine und auf echtem Windows erst wenig. DOSBox, Browser und MT-32 mit echten ROMs
 > sind noch nicht getestet, „Remaster“ ist nur ein Platzhalter.
