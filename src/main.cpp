@@ -262,9 +262,11 @@ private:
         skalierung_.setze({wahl("Füllend", w.skalierung == "fuellend", fest, "", fest ? nur_port : "Das Bild nutzt den ganzen Platz im Verhältnis 4:3."),
             wahl("Ganzzahlig", w.skalierung == "ganzzahlig", fest, "", fest ? nur_port : "Vergrößert nur auf ganze Vielfache. Alle Bildpunkte sind gleich breit, dafür kann ein Rand bleiben.")});
         app_.set_intro(wahl("Intro abspielen", w.intro, false, "Intro", "Zeigt beim Start den Vorspann."));
-        const bool kein_log = browser || w.stufe == Original;
+        const bool log_fehlt = probenlog_skript(s).empty();
+        const bool kein_log = browser || w.stufe == Original || log_fehlt;
         app_.set_probenlog(wahl("Probenlog anzeigen", w.probenlog && !kein_log, kein_log, "Probenlog",
-            browser ? "Im Browser gibt es dafür einen Knopf auf der Seite." : kein_log ? "Gibt es nur mit Wichtige Fixes und Alle Fixes."
+            browser ? "Im Browser gibt es dafür einen Knopf auf der Seite." : w.stufe == Original ? "Gibt es nur mit Wichtige Fixes und Alle Fixes."
+            : log_fehlt ? "Dafür fehlt die Datei „" + s.probenlog_skript + "“. Sie gehört in den Ordner mit den Spielprogrammen."
             : "Zeigt in einem zweiten Fenster jede Probe, die das Spiel würfelt."));
 
         zeige_klang(s, dosbox || browser);

@@ -37,8 +37,15 @@ static void spielstaende_mitnehmen(const Spiel &s, const fs::path &nach) {
     }
 }
 
+fs::path probenlog_skript(const Spiel &s) {
+    // Liegt es nicht bei Custom, tut es auch das von MiauKuh
+    for (auto &o : {s.ordner(), s.ordner().parent_path(), s.programm, s.programm.parent_path(), system_::programmordner()})
+        if (fs::path p = finde(o, s.probenlog_skript); ist_datei(p)) return p;
+    return {};
+}
+
 // Das letzte Probenlog aufheben, auf Wunsch ein neues beginnen und das Fenster dazu öffnen
-static void probenlog(const Spiel &s, const fs::path &programm, const fs::path &speicher) {
+static void probenlog(const Spiel &s, const fs::path &speicher) {
     fs::path csv = speicher / "PROBEN.CSV";
     std::error_code ec;
     if (ist_datei(csv)) {
@@ -52,9 +59,8 @@ static void probenlog(const Spiel &s, const fs::path &programm, const fs::path &
     }
     if (!s.wahl.probenlog || s.wahl.stufe == Original) return;
     schreibe(csv, "");
-    fs::path skript;
-    for (auto &o : {programm, programm.parent_path(), system_::programmordner()}) if (ist_datei(skript = finde(o, s.probenlog_skript))) break;
-    if (!ist_datei(skript)) return;
+    const fs::path skript = probenlog_skript(s);
+    if (skript.empty()) return;
     Auftrag a;
     a.programm = "powershell.exe";
     a.argumente = {"-NoProfile", "-ExecutionPolicy", "Bypass", "-File", text(skript), "-Datei", text(csv)};
@@ -111,7 +117,7 @@ static Startergebnis starte_nativ(const Spiel &s) {
     r.absturz = {s.ordner() / "absturz.log", speicher / "absturz.log"};
     std::error_code ec;
     for (auto &p : r.absturz) fs::remove(p, ec);
-    probenlog(s, s.ordner(), speicher);
+    probenlog(s, speicher);
 
     bool voll = w.fenster == "vollbild";
     Auftrag a;
@@ -243,7 +249,7 @@ static Startergebnis starte_dosbox(const Spiel &s) {
         for (size_t i = 0; (i = exe.find(alt, i)) != std::string::npos; i += 11) exe.replace(i, 11, neu);
         schreibe(lauf / programm, exe);
     }
-    probenlog(s, s.programm, spielen);
+    probenlog(s, spielen);
 
     std::error_code ec;
     if (const Extra *x = s.extra("drehen")) {

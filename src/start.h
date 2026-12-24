@@ -9,5 +9,6 @@ struct Startergebnis {
     std::set<std::string> gesichert;            // Mods, für die jetzt eine Sicherung der Spielstände liegt
 };
 
+fs::path probenlog_skript(const Spiel &s);      // zeichnet das Fenster zum Probenlog, leer = fehlt
 Startergebnis starte(const Spiel &s);           // kann einige Sekunden dauern, darf in einem eigenen Thread laufen
 std::string absturz_bericht(const Startergebnis &e);
