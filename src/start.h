@@ -10,5 +10,5 @@ struct Startergebnis {
 };
 
 fs::path probenlog_skript(const Spiel &s);      // zeichnet das Fenster zum Probenlog, leer = fehlt
-Startergebnis starte(const Spiel &s);           // kann einige Sekunden dauern, darf in einem eigenen Thread laufen
+Startergebnis starte(const Spiel &s, const Einstellungen &einst);           // kann einige Sekunden dauern, darf in einem eigenen Thread laufen
 std::string absturz_bericht(const Startergebnis &e);

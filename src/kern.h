@@ -130,7 +130,10 @@ struct Einstellungen {
     std::string beim_oeffnen = "zuletzt";   // zuletzt oder id eines Spiels
     std::string zuletzt;
     bool schliessen = false;                // nach dem Spielstart
+    bool getrennt = false;                  // eigene Spielstände für Nativ und Custom statt gemeinsamer
+    bool updates = true;                    // beim Öffnen auf GitHub nachsehen
     int breite = 0, hoehe = 0;
+    fs::path ordner;                        // hier liegt die starter.json, daneben die Spielstände
 };
 
 // Dateien

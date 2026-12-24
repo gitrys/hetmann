@@ -33,11 +33,15 @@ public:
     virtual std::optional<int> beendet(int warte_ms = 0) = 0;
 };
 
+fs::path programmdatei();           // die laufende EXE
 fs::path programmordner();
 fs::path einstellungsordner();      // falls neben dem Starter nicht geschrieben werden darf
 std::string umgebung(const char *name);
 
 std::unique_ptr<Prozess> starten(const Auftrag &a);
+// Lädt eine Adresse in den Speicher, folgt Weiterleitungen und prüft das Zertifikat. "weiter" bekommt, wie viel da ist, und bricht mit
+// false ab. Rückgabe false = ging nicht, abgebrochen oder größer als erlaubt
+bool hole(const std::string &adresse, std::string &inhalt, size_t hoechstens, const std::function<bool(size_t)> &weiter);
 bool oeffnen(const std::string &adresse_oder_ordner);
 // Symbol auf dem Desktop, das den Starter mit diesen Argumenten aufruft. Ein fremdes gleichen Namens bleibt stehen. Leer = ging nicht.
 std::optional<fs::path> verknuepfe(const std::string &name, const std::string &argumente, const std::string &beschreibung);

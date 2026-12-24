@@ -795,6 +795,7 @@ void Kern::laden() {
 
     fs::path neben = system_::programmordner() / "starter.json", eigen = system_::einstellungsordner() / "starter.json";
     datei_ = ist_datei(neben) || beschreibbar(system_::programmordner()) ? neben : eigen;
+    einst.ordner = datei_.parent_path();
     if (!ist_datei(datei_)) uebernehmen(system_::programmordner() / "einstellungen.ini");
 
     json j = lies_json(datei_);
@@ -803,6 +804,8 @@ void Kern::laden() {
         einst.beim_oeffnen = wort(j, "beim_oeffnen", "zuletzt");
         einst.zuletzt = wort(j, "zuletzt");
         einst.schliessen = haken(j, "nach_dem_start_schliessen");
+        einst.updates = haken(j, "nach_updates_suchen", true);
+        einst.getrennt = wort(j, "spielstaende") == "getrennt";
         // Bis 0.2.3 war 0 der Standard und hieß Automatisch. Das hat kaum jemand bewusst gewählt, deshalb gelten jetzt 100 %.
         const int g = (int)zahl(j, "groesse");
         einst.groesse = wort(j, "groesse") == "automatisch" ? 0 : g ? std::clamp(g, 50, 200) : 100;
@@ -854,6 +857,8 @@ void Kern::speichern() {
     j["beim_oeffnen"] = einst.beim_oeffnen;
     j["zuletzt"] = einst.zuletzt;
     j["nach_dem_start_schliessen"] = einst.schliessen;
+    j["nach_updates_suchen"] = einst.updates;
+    j["spielstaende"] = einst.getrennt ? "getrennt" : "gemeinsam";
     if (einst.groesse) j["groesse"] = einst.groesse; else j["groesse"] = "automatisch";
     j["breite"] = einst.breite; j["hoehe"] = einst.hoehe;
     for (const Spiel &s : spiele) {

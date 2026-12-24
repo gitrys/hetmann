@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(Hetmann VERSION 0.2.5 LANGUAGES C CXX)
+project(Hetmann VERSION 0.2.6 LANGUAGES C CXX)
 
 # Der Name steht nur hier. Wer den Starter übernimmt, ändert ihn an dieser einen Stelle.
 set(STARTER_NAME "Hetmann" CACHE STRING "Name im Fenster, in der EXE und im Einstellungsordner")
@@ -29,7 +29,7 @@ file(CONFIGURE OUTPUT spiele_json.h CONTENT [[
 static const char SPIELE_JSON[] = R"SPIELE(@SPIELE_JSON@)SPIELE";
 ]] @ONLY)
 
-add_executable(starter src/main.cpp src/kern.cpp src/modzip.cpp src/start.cpp drittes/miniz.c)
+add_executable(starter src/main.cpp src/kern.cpp src/modzip.cpp src/start.cpp src/update.cpp drittes/miniz.c)
 target_compile_definitions(starter PRIVATE MINIZ_NO_STDIO MINIZ_NO_TIME MINIZ_NO_DEFLATE_APIS MINIZ_NO_ZLIB_COMPATIBLE_NAMES)
 if(WIN32)
     configure_file(daten/starter.rc.in starter.rc @ONLY)
@@ -37,7 +37,7 @@ if(WIN32)
     target_sources(starter PRIVATE src/system_windows.cpp ${CMAKE_CURRENT_BINARY_DIR}/starter.rc)
     set_target_properties(starter PROPERTIES WIN32_EXECUTABLE ON)
     target_compile_definitions(starter PRIVATE UNICODE _UNICODE NOMINMAX)
-    target_link_libraries(starter PRIVATE ole32 shell32 uuid advapi32)
+    target_link_libraries(starter PRIVATE ole32 shell32 uuid advapi32 winhttp)
     if(MINGW)
         target_link_options(starter PRIVATE -static -s)
     endif()

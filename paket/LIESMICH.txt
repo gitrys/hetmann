@@ -21,6 +21,7 @@ Die EXEs haben kein Windows-Zertifikat. Windows kann deshalb beim ersten Start
 warnen. Ihre SHA-256 stehen in PRUEFSUMME.txt.
 
 Wieder loswerden: Hetmann.exe, starter.json und den Ordner custom löschen.
+Im Ordner Spielstaende liegen deine Spielstände von Teil 1, erst wegsichern.
 
 
 Was wo geht
@@ -34,7 +35,16 @@ DOSBox    für die DOS-Fassungen. Noch nicht getestet.
 Browser   öffnet die Online-Fassungen. Noch nicht getestet.
 Remaster  nur ein Platzhalter.
 
-Nativ und Custom benutzen dieselben Spielstände. Vor dem ersten Start mit einer
+Nativ und Custom teilen sich die Spielstände von Teil 1. Sie liegen bei Hetmann
+in Spielstaende\Gemeinsam und werden beim ersten Start aus dem Spielordner
+kopiert. Oben rechts unter "Starter" gibt es auch getrennte Ordner. Umschalten
+löscht, überschreibt und mischt nichts. DOSBox speichert weiter im Spielordner.
+
+Beim Öffnen sieht Hetmann auf GitHub nach neuen Fassungen von Hetmann und
+Custom und fragt, bevor er etwas einspielt. Abschalten geht unter "Starter".
+Von Hand geht es auch: über die alte Fassung entpacken, dann bleibt alles da.
+
+Vor dem ersten Start mit einer
 Mod, die den Spielverlauf ändert, sichert Hetmann sie nach
 Spielstand_Sicherungen.
 

@@ -1,6 +1,6 @@
 #!/bin/bash
 # Legt den Quelltext zu den Custom-EXEs als Zips ab, so wie er in ihnen steckt (nötig wegen GPL und LGPL).
-#   cmake/custom_quellen.sh <Custom-Ordner> <Ausgabeordner>
+#   cmake/custom_quellen.sh <Custom-Ordner> <Ausgabeordner> [Klon von schicksalsklinge, sonst der auf GitHub]
 # Der Stand des Spiels kommt aus STAND.txt im Custom-Ordner. Munt und FluidSynth in den Fassungen
 # aus Nativ/tools/bauen_windows_mit_klang.sh, ohne deren Testdaten, Klangbeispiele und SoundFonts.
 set -euo pipefail
@@ -8,9 +8,10 @@ stand=$(sed -n 's/^schicksalsklinge, custom: \([0-9a-f]*\) .*/\1/p' "$1/STAND.tx
 [ -n "$stand" ] || { echo "Kein Commit in $1/STAND.txt"; exit 1; }
 if grep -q 'lokale Aenderungen' "$1/STAND.txt"; then echo "Die Custom-EXEs haben ungesicherte Änderungen."; exit 1; fi
 mkdir -p "$2"; aus=$(realpath "$2")
+klon=https://github.com/gitrys/schicksalsklinge; [ -z "${3:-}" ] || klon=$(realpath "$3")
 b=$(mktemp -d); trap 'rm -rf "$b"' EXIT; cd "$b"
 
-git clone -q -b custom https://github.com/gitrys/schicksalsklinge spiel
+git clone -q -b custom "$klon" spiel
 git -C spiel archive --format=zip --prefix=schicksalsklinge-custom/ -o "$aus/Schicksalsklinge_custom_$stand.zip" "$stand" Nativ LICENSE RECHTE.md
 
 klang=$(git -C spiel show "$stand:Nativ/tools/bauen_windows_mit_klang.sh")
