@@ -17,7 +17,7 @@ Das Zip nicht entpacken. Danach die Mod in Hetmann ankreuzen.
 | **Milde Regeln** 1.0 | Eure Helden verlieren nur halb so viele Lebenspunkte, und Talentproben sind um 3 leichter. Geht nicht mit der Grundversion „Original“. | [Herunterladen](https://github.com/gitrys/hetmann/raw/main/mods/milde_regeln.zip) |
 | **Ortskunde** 1.0 | Nur ein Beispiel: zeigt, dass auch andere Mods ins Journal schreiben können. Dafür steht unter manchen Hinweisen zusätzlich ein Satz über den Ort. Am Spiel ändert sich nichts, und das Journal braucht diese Mod nicht. Braucht die Mod „Journal: Hauptstory“. | [Herunterladen](https://github.com/gitrys/hetmann/raw/main/mods/ortskunde.zip) |
 | **Satzzeichen und Leerzeichen** 1.0 | Verbessert 319 Stellen: Kommas, Punkte, Doppelpunkte, Anführungszeichen und Leerzeichen. | [Herunterladen](https://github.com/gitrys/hetmann/raw/main/mods/satzzeichen.zip) |
-| **Tippfehler** 1.1 | Verbessert 85 eindeutige Tippfehler, zum Beispiel NATÜLICH und VRSCHWINDET. Bei „Wichtige Fixes“ und „Alle Fixes“ dazu elf Fehler, die erst mit den neuen Texten ins Spiel kamen. | [Herunterladen](https://github.com/gitrys/hetmann/raw/main/mods/tippfehler.zip) |
+| **Tippfehler** 1.2 | Verbessert 85 eindeutige Tippfehler, zum Beispiel NATÜLICH und VRSCHWINDET. Bei „Wichtige Fixes“ und „Alle Fixes“ dazu zehn Fehler, die erst mit den neuen Texten ins Spiel kamen. | [Herunterladen](https://github.com/gitrys/hetmann/raw/main/mods/tippfehler.zip) |
 <!-- Ende der Liste -->
 
 Wie man eigene Mods baut, steht in der `LIESMICH.txt` im Ordner `custom/mods` neben Hetmann.
