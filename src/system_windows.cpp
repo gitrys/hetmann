@@ -5,6 +5,7 @@
 #include <shellapi.h>
 #include <shlobj.h>
 #include <shobjidl.h>
+#include <winhttp.h>
 #include <algorithm>
 #include <atomic>
 
@@ -168,10 +169,48 @@ private:
 
 namespace system_ {
 
-fs::path programmordner() {
+fs::path programmdatei() {
     std::wstring w(32768, L'\0');
     w.resize(GetModuleFileNameW(nullptr, w.data(), (DWORD)w.size()));
-    return fs::path(w).parent_path();
+    return fs::path(w);
+}
+
+fs::path programmordner() { return programmdatei().parent_path(); }
+
+bool hole(const std::string &adresse, std::string &inhalt, size_t hoechstens, const std::function<bool(size_t)> &weiter) {
+    struct Griff {
+        HINTERNET h;
+        ~Griff() { if (h) WinHttpCloseHandle(h); }
+        operator HINTERNET() const { return h; }
+    };
+    inhalt.clear();
+    const std::wstring a = breit(adresse);
+    wchar_t rechner[256], weg[4096];
+    URL_COMPONENTS t{};
+    t.dwStructSize = sizeof t;
+    t.lpszHostName = rechner; t.dwHostNameLength = 256;
+    t.lpszUrlPath = weg; t.dwUrlPathLength = 4096;
+    if (!WinHttpCrackUrl(a.c_str(), 0, 0, &t)) return false;
+    // AUTOMATIC_PROXY gibt es erst ab Windows 8.1
+    Griff sitzung{WinHttpOpen(L"" STARTER_NAME, WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, nullptr, nullptr, 0)};
+    if (!sitzung) sitzung.h = WinHttpOpen(L"" STARTER_NAME, WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, nullptr, nullptr, 0);
+    if (!sitzung) return false;
+    WinHttpSetTimeouts(sitzung, 10000, 10000, 15000, 30000);
+    Griff verbindung{WinHttpConnect(sitzung, rechner, t.nPort, 0)};
+    if (!verbindung) return false;
+    Griff anfrage{WinHttpOpenRequest(verbindung, L"GET", weg, nullptr, nullptr, nullptr, t.nScheme == INTERNET_SCHEME_HTTPS ? WINHTTP_FLAG_SECURE : 0)};
+    if (!anfrage || !WinHttpSendRequest(anfrage, nullptr, 0, nullptr, 0, 0, 0) || !WinHttpReceiveResponse(anfrage, nullptr)) return false;
+    DWORD code = 0, n = sizeof code;
+    if (!WinHttpQueryHeaders(anfrage, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, nullptr, &code, &n, nullptr) || code != 200) return false;
+    std::string stueck(1 << 16, '\0');
+    for (;;) {
+        n = 0;
+        if (!WinHttpReadData(anfrage, stueck.data(), (DWORD)stueck.size(), &n)) return false;
+        if (!n) return true;
+        if (inhalt.size() + n > hoechstens) return false;
+        inhalt.append(stueck, 0, n);
+        if (weiter && !weiter(inhalt.size())) return false;
+    }
 }
 
 fs::path einstellungsordner() {

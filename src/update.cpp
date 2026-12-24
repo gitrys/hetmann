@@ -1,0 +1,242 @@
+#include "update.h"
+#include "json.hpp"
+#include "miniz.h"
+#include "sha256.h"
+#include <algorithm>
+#include <chrono>
+#include <cstring>
+#include <regex>
+#include <sstream>
+#include <thread>
+
+using nlohmann::json;
+
+static const size_t HOECHSTENS = 200 << 20;
+
+// Nur zum Prüfen lässt sich eine andere Quelle angeben
+static std::string quelle() {
+    const std::string u = system_::umgebung("HETMANN_UPDATES");
+    return u.empty() ? "https://api.github.com/repos/gitrys/hetmann/releases?per_page=50" : u;
+}
+static bool adresse_ok(const std::string &a) {
+    return a.rfind("https://github.com/gitrys/hetmann/", 0) == 0 || !system_::umgebung("HETMANN_UPDATES").empty();
+}
+
+static std::string wort(const json &j, const char *k) { auto i = j.find(k); return i != j.end() && i->is_string() ? i->get<std::string>() : ""; }
+
+// "Gebaut: 2026-12-24 10:54 UTC" aus der STAND.txt wird zu "20261224-1054" wie im Namen der Veröffentlichung
+static std::string custom_stand(const std::string &stand) {
+    static const std::regex zeit(R"(Gebaut: (\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d))");
+    std::smatch m;
+    return std::regex_search(stand, m, zeit) ? m.str(1) + m.str(2) + m.str(3) + "-" + m.str(4) + m.str(5) : "";
+}
+
+static std::vector<int> nummer(const std::string &s) {
+    std::vector<int> r;
+    std::istringstream t(s);
+    for (std::string x; std::getline(t, x, '.');) r.push_back(atoi(x.c_str()));
+    return r;
+}
+
+// Der Text der Veröffentlichung bis zur ersten Trennlinie, ohne Markdown
+static std::string neues(const std::string &text) {
+    std::istringstream zeilen(text);
+    std::string r;
+    for (std::string z; std::getline(zeilen, z);) {
+        if (!z.empty() && z.back() == '\r') z.pop_back();
+        if (z == "---") break;
+        z = std::regex_replace(z, std::regex(R"(^#+ |\*\*|`)"), "");
+        z = std::regex_replace(z, std::regex(R"(\[([^\]]*)\]\([^)]*\))"), "$1");
+        z = std::regex_replace(z, std::regex(R"(^[-*] )"), "• ");
+        r += z + "\n";
+    }
+    while (!r.empty() && isspace((unsigned char)r.back())) r.pop_back();
+    if (r.size() > 700) {
+        size_t n = 700;
+        while (n && ((unsigned char)r[n] & 0xC0) == 0x80) --n;      // kein halber Umlaut
+        r = r.substr(0, n) + " …";
+    }
+    return r;
+}
+
+bool suche_updates(const fs::path &custom, std::vector<Update> &gefunden) {
+    gefunden.clear();
+    std::string roh;
+    if (!system_::hole(quelle(), roh, 8 << 20, {})) return false;
+    const json alle = json::parse(roh, nullptr, false);
+    if (!alle.is_array()) return false;
+
+    static const std::regex von_custom(R"(custom-(\d{8}-\d{4}))"), vom_starter(R"(v(\d+(\.\d+)*))");
+    std::string custom_da = custom.empty() ? "" : custom_stand(lies(custom / "STAND.txt"));
+    std::vector<int> starter_da = nummer(STARTER_FASSUNG);
+    std::optional<Update> c, h;
+    for (const json &v : alle) {
+        if (!v.is_object() || v.value("draft", false)) continue;
+        const std::string marke = wort(v, "tag_name");
+        std::smatch m;
+        const bool ist_custom = std::regex_match(marke, m, von_custom);
+        if (!ist_custom && !std::regex_match(marke, m, vom_starter)) continue;
+        const std::string fassung = m.str(1);
+        if (ist_custom ? custom.empty() || fassung <= custom_da : nummer(fassung) <= starter_da) continue;
+        const auto dateien = v.find("assets");
+        if (dateien == v.end() || !dateien->is_array()) continue;
+        for (const json &d : *dateien) {
+            const std::string name = wort(d, "name"), anfang = ist_custom ? "Custom_" : "Hetmann_";
+            if (name.compare(0, anfang.size(), anfang) != 0 || name.size() < 4 || name.substr(name.size() - 4) != ".zip") continue;
+            Update u;
+            u.art = ist_custom ? Update::Custom : Update::Starter;
+            u.name = wort(v, "name");
+            if (u.name.empty()) u.name = name.substr(0, name.size() - 4);
+            u.neues = neues(wort(v, "body"));
+            u.adresse = wort(d, "browser_download_url");
+            const std::string p = wort(d, "digest");
+            if (p.compare(0, 7, "sha256:") == 0) u.sha256 = p.substr(7);
+            u.groesse = d.value("size", (size_t)0);
+            if (u.sha256.empty() || !u.groesse || u.groesse > HOECHSTENS || !adresse_ok(u.adresse)) continue;
+            (ist_custom ? c : h) = u;
+            (ist_custom ? (void)(custom_da = fassung) : (void)(starter_da = nummer(fassung)));
+            break;
+        }
+    }
+    if (h) gefunden.push_back(*h);
+    if (c) gefunden.push_back(*c);
+    return true;
+}
+
+namespace {
+struct Zip {
+    mz_zip_archive a{};
+    bool offen;
+    std::map<std::string, std::pair<mz_uint, size_t>> dateien;
+    explicit Zip(const std::string &roh) : offen(mz_zip_reader_init_mem(&a, roh.data(), roh.size(), 0)) {
+        size_t zusammen = 0;
+        for (mz_uint i = 0; offen && i < mz_zip_reader_get_num_files(&a); ++i) {
+            mz_zip_archive_file_stat e;
+            if (!mz_zip_reader_file_stat(&a, i, &e) || (zusammen += (size_t)e.m_uncomp_size) > 2 * HOECHSTENS) { mz_zip_reader_end(&a); offen = false; return; }
+            if (!mz_zip_reader_is_file_a_directory(&a, i)) dateien[e.m_filename] = {i, (size_t)e.m_uncomp_size};
+        }
+    }
+    ~Zip() { if (offen) mz_zip_reader_end(&a); }
+    bool lies(const std::string &name, std::string &inhalt) {
+        auto [nr, groesse] = dateien.at(name);
+        inhalt.assign(groesse, '\0');
+        return !groesse || mz_zip_reader_extract_to_mem(&a, nr, inhalt.data(), groesse, 0);
+    }
+};
+}
+
+// Nur, was zu Custom gehört. SoundFonts, ROMs, Spielstände und alles Eigene heißt anders und bleibt so unberührt.
+static bool gehoert_zu_custom(const std::string &name) {
+    static const std::regex oben(R"(SCHICK_PORT(_(ORIG|WICHTIG|ALLES))?\.EXE|SCHICK\.DAT\.ndp|extras\.json|STAND\.txt)"),
+        darunter(R"((mods|Lizenzen|Probenlog)(/[^/\\:*?"<>|\x00-\x1f]*[^/\\:*?"<>|\x00-\x1f. ])+)");
+    return std::regex_match(name, oben) || std::regex_match(name, darunter);
+}
+
+static bool verschiebe(const fs::path &von, const fs::path &nach) {
+    std::error_code ec;
+    fs::create_directories(nach.parent_path(), ec);
+    // Ein Virenscanner hält frisch geschriebene Dateien manchmal kurz fest
+    for (int versuch = 0; versuch < 20; ++versuch) {
+        fs::rename(von, nach, ec);
+        if (!ec) return true;
+        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    }
+    return false;
+}
+
+fs::path vorherige_custom(const fs::path &custom) { return custom / "Vorherige_Fassung"; }
+
+static std::string tausche_custom(Zip &z, const fs::path &custom) {
+    const std::string schreibfehler = "In den Ordner von Custom lässt sich nichts schreiben. Es ist alles beim Alten.\n" + text(custom);
+    std::set<std::string> mods_neu;                     // Ordner in mods, die das Paket mitbringt
+    for (auto &[name, e] : z.dateien) {
+        if (!gehoert_zu_custom(name)) return "Das Paket enthält eine Datei, die dort nicht hingehört: " + name;
+        if (size_t i = name.find('/', 5); name.compare(0, 5, "mods/") == 0 && i != std::string::npos) mods_neu.insert(name.substr(0, i));
+    }
+    for (auto n : {"SCHICK_PORT_ORIG.EXE", "SCHICK_PORT_WICHTIG.EXE", "SCHICK_PORT_ALLES.EXE", "extras.json", "STAND.txt"})
+        if (!z.dateien.count(n)) return std::string("Im Paket fehlt „") + n + "“.";
+
+    // Mods aus dem letzten Paket, die jemand entfernt hat, kommen nicht wieder
+    const json zuletzt = json::parse(lies(custom / "paket.json"), nullptr, false);
+    std::set<std::string> weg;
+    if (zuletzt.is_object() && zuletzt.contains("mods") && zuletzt["mods"].is_array())
+        for (auto &m : zuletzt["mods"]) if (m.is_string() && !ist_ordner(custom / pfad(m.get<std::string>()))) weg.insert(m.get<std::string>());
+
+    // Erst alles daneben auspacken, dann nur noch umbenennen
+    std::error_code ec;
+    const fs::path neu = custom / ".update", alt = vorherige_custom(custom);
+    fs::remove_all(neu, ec);
+    for (auto &[name, e] : z.dateien) {
+        std::string inhalt;
+        if (!z.lies(name, inhalt)) { fs::remove_all(neu, ec); return "Das Paket ist beschädigt."; }
+        if (size_t p = name.size() - 4; name.size() > 4 && name.substr(p) == ".EXE" && inhalt.find("DSA-KENNUNG:{") == std::string::npos) { fs::remove_all(neu, ec); return "„" + name + "“ im Paket ist keine Custom-Fassung."; }
+        fs::create_directories((neu / pfad(name)).parent_path(), ec);
+        if (!schreibe(neu / pfad(name), inhalt)) { fs::remove_all(neu, ec); return schreibfehler; }
+    }
+    json merker;
+    merker["mods"] = mods_neu;
+    schreibe(neu / "paket.json", merker.dump(2) + "\n");
+
+    // Mods als ganze Ordner, sonst blieben Reste der alten liegen
+    std::vector<std::string> tauschen{"paket.json"};
+    for (auto &[name, e] : z.dateien) if (name.find('/') == std::string::npos) tauschen.push_back(name);
+    for (auto o : {"Lizenzen", "Probenlog"}) if (ist_ordner(neu / o)) tauschen.push_back(o);
+    for (auto &m : mods_neu) if (!weg.count(m)) tauschen.push_back(m);
+    for (auto &[name, e] : z.dateien) if (name.compare(0, 5, "mods/") == 0 && name.find('/', 5) == std::string::npos) tauschen.push_back(name);
+
+    const fs::path aelter = custom / ".vorher";         // bis alles geklappt hat, bleibt auch die vorletzte
+    fs::remove_all(aelter, ec);
+    if (fs::exists(alt, ec) && !verschiebe(alt, aelter)) { fs::remove_all(neu, ec); return schreibfehler; }
+    std::vector<std::string> erledigt;
+    bool gut = true;
+    for (auto &n : tauschen) {
+        const fs::path da = custom / pfad(n);
+        const bool gab_es = fs::exists(da, ec);
+        if (gab_es && !verschiebe(da, alt / pfad(n))) { gut = false; break; }
+        if (!verschiebe(neu / pfad(n), da)) { if (gab_es) verschiebe(alt / pfad(n), da); gut = false; break; }
+        erledigt.push_back(n);
+    }
+    if (!gut) {
+        for (auto i = erledigt.rbegin(); i != erledigt.rend(); ++i) {
+            fs::remove_all(custom / pfad(*i), ec);
+            if (fs::exists(alt / pfad(*i), ec)) verschiebe(alt / pfad(*i), custom / pfad(*i));
+        }
+        fs::remove_all(alt, ec);
+        if (fs::exists(aelter, ec)) verschiebe(aelter, alt);
+    }
+    fs::remove_all(neu, ec);
+    if (!gut) return schreibfehler;
+    fs::remove_all(aelter, ec);
+    return "";
+}
+
+static std::string tausche_starter(Zip &z) {
+    std::string exe;
+    for (auto &[name, e] : z.dateien) {
+        static const std::regex darin(R"(([^/]+/)?Hetmann\.exe)");
+        if (std::regex_match(name, darin) && !z.lies(name, exe)) return "Das Paket ist beschädigt.";
+    }
+    if (exe.compare(0, 2, "MZ") != 0) return "Im Paket fehlt Hetmann.exe.";
+    const fs::path da = system_::programmdatei(), ordner = da.parent_path(), neu = ordner / "Hetmann_neu.tmp", alt = ordner / "Hetmann_vorher.exe";
+    const std::string schreibfehler = "Neben Hetmann lässt sich nichts schreiben. Es ist alles beim Alten.\n" + text(ordner);
+    std::error_code ec;
+    if (!schreibe(neu, exe)) { fs::remove(neu, ec); return schreibfehler; }
+    // Eine laufende EXE lässt sich unter Windows nicht überschreiben, aber umbenennen
+    fs::remove(alt, ec);
+    if (!verschiebe(da, alt)) { fs::remove(neu, ec); return schreibfehler; }
+    if (!verschiebe(neu, da)) { verschiebe(alt, da); fs::remove(neu, ec); return schreibfehler; }
+    return "";
+}
+
+std::string spiele_ein(const Update &u, const fs::path &custom, const std::function<bool(int)> &weiter) {
+    std::string roh;
+    int zuletzt = -1;
+    if (!system_::hole(u.adresse, roh, u.groesse, [&](size_t n) {
+            const int p = (int)(n * 100 / u.groesse);
+            return p == zuletzt || weiter(zuletzt = p);
+        })) return "Das Herunterladen hat nicht geklappt. Bitte später noch einmal versuchen.";
+    if (roh.size() != u.groesse || sha256(roh) != u.sha256) return "Die heruntergeladene Datei ist beschädigt. Hetmann hat nichts verändert.";
+    Zip z(roh);
+    if (!z.offen) return "Das Paket ist kein lesbares Zip. Hetmann hat nichts verändert.";
+    return u.art == Update::Custom ? tausche_custom(z, custom) : tausche_starter(z);
+}

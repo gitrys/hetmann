@@ -19,7 +19,11 @@ export global App {
     in property <[Wahl]> beim-oeffnen;
     in property <[Wahl]> groessen;
     in property <[Wahl]> nach-start;
+    in property <[Wahl]> spielstaende;
     in property <string> fassung;
+    in property <Wahl> updates-suchen;
+    in property <string> updates-stand;
+    in property <string> updates-knopf;         // leer = gerade geht nichts
 
     // Spiele
     in property <int> spiel;
@@ -119,6 +123,9 @@ export global App {
     callback zoome(int);
     callback fenster-geaendert();
     callback waehle-nach-start(int);
+    callback waehle-spielstaende(int);
+    callback klick-updates-suchen();
+    callback updates-aktion();
     callback waehle-spiel(int);
     callback waehle-ordner(int);
     callback waehle-stufe(int);

@@ -2,6 +2,8 @@
 #include "hetmann.h"
 #include "modzip.h"
 #include "start.h"
+#include "update.h"
+#include <atomic>
 #include <chrono>
 #include <cmath>
 #include <deque>
@@ -81,7 +83,10 @@ public:
 
     void laufen() {
         slint::Timer::single_shot(std::chrono::milliseconds(0), [this] { passe_groesse_an(); nimm_zips_an(); });
+        if (kern_.einst.updates) suche_nach_updates();
         ui_->run();
+        abbruch_ = true;
+        if (update_faden_.joinable()) update_faden_.join();     // nicht mitten im Austauschen aufhören
         auto g = ui_->window().size();
         float f = system_faktor_ > 0 ? system_faktor_ : ui_->window().scale_factor();
         if (g.width > 0 && !ui_->window().is_maximized() && !ui_->window().is_fullscreen()) {
@@ -113,7 +118,7 @@ private:
     std::function<void()> aktion_;          // Knopf in der Meldung
 
     const std::vector<int> GROESSEN{80, 90, 100, 125, 150};
-    Liste<Wahl> groessen_, beim_oeffnen_, nach_start_, stufen_, fenster_, skalierung_, arten_;
+    Liste<Wahl> groessen_, beim_oeffnen_, nach_start_, spielstaende_, stufen_, fenster_, skalierung_, arten_;
     Liste<SpielZeile> spiele_;
     Liste<Klang> klaenge_;
     Liste<ExtraZeile> extra_zeilen_;
@@ -128,12 +133,19 @@ private:
     std::set<std::string> neu_;             // eben installierte Mods, hervorgehoben
     std::function<void()> zurueck_;         // „Rückgängig“ unter „Spielen“
 
+    std::vector<Update> updates_;
+    std::thread update_faden_;
+    std::atomic<bool> abbruch_ = false;
+    bool sucht_ = false, update_laeuft_ = false, update_hinweis_ = false;   // Hinweis: unter „Spielen“ steht gerade, dass es eins gibt
+    std::string updates_stand_;
+    const fs::path programm_ = system_::programmdatei();    // vor einem Update gemerkt, danach heißt die laufende EXE anders
+
     Spiel &spiel() { return kern_.spiele[jetzt_]; }
 
     void geaendert() {
         neu_.clear();
         zurueck_ = {};
-        app_.set_nachricht("");
+        if (!update_hinweis_ && !update_laeuft_) app_.set_nachricht("");
         kern_.speichern();
         zeige();
     }
@@ -143,6 +155,7 @@ private:
         geaendert();
         neu_ = std::move(neu);
         zurueck_ = std::move(zurueck);
+        update_hinweis_ = false;
         app_.set_nachricht(SharedString(was));
         app_.set_nachricht_knopf(zurueck_ ? "Rückgängig" : "");
         if (!neu_.empty()) zeige();
@@ -232,6 +245,14 @@ private:
         v.push_back(wahl("Automatisch (experimentell)", !kern_.einst.groesse, false, "", "Schrift und Knöpfe wachsen und schrumpfen mit dem Fenster. Das ist noch nicht ausgereift."));
         groessen_.setze(v);
         nach_start_.setze({wahl("Starter offen lassen", !kern_.einst.schliessen), wahl("Starter schließen", kern_.einst.schliessen)});
+        const std::string wo = "\nBeides liegt bei Hetmann im Ordner „Spielstaende“. Beim Umschalten wird nichts gelöscht, überschrieben oder zusammengeführt. DOSBox speichert weiter im Spielordner.";
+        spielstaende_.setze({wahl("Ein gemeinsamer Ordner", !kern_.einst.getrennt, false, "", "Nativ und Custom sehen dieselben Spielstände. Was du mit dem einen speicherst, lädst du mit dem anderen." + wo),
+            wahl("Getrennte Ordner", kern_.einst.getrennt, false, "", "Nativ und Custom haben jeweils eigene Spielstände. Beim ersten Mal bekommen beide eine Kopie der gemeinsamen." + wo)});
+
+        app_.set_updates_suchen(wahl("Beim Öffnen nach Updates suchen", kern_.einst.updates, false, "",
+            "Hetmann sieht auf GitHub nach, ob es eine neue Fassung von Hetmann oder Custom gibt. Eingespielt wird sie erst, wenn du zustimmst."));
+        app_.set_updates_stand(SharedString(updates_stand_));
+        app_.set_updates_knopf(sucht_ || update_laeuft_ ? "" : updates_.empty() ? "Jetzt suchen" : "Ansehen …");
 
         static const char *ROEMISCH[] = {"I", "II", "III"};
         std::vector<SpielZeile> sz;
@@ -285,7 +306,7 @@ private:
         arten[Remaster].kurz = "geplant";
         arten_.setze(arten);
         app_.set_art_hinweis(arten[w.art].tipp);
-        app_.set_spielen_aus(w.art == Remaster || startet_ || (!eigene_dateien && !browser));
+        app_.set_spielen_aus(w.art == Remaster || startet_ || update_laeuft_ || (!eigene_dateien && !browser));
         app_.set_spielen_text(startet_ ? "Startet …" : "Spielen");
     }
 
@@ -760,6 +781,7 @@ private:
         app_.set_beim_oeffnen(beim_oeffnen_.modell);
         app_.set_groessen(groessen_.modell);
         app_.set_nach_start(nach_start_.modell);
+        app_.set_spielstaende(spielstaende_.modell);
         app_.set_spiele(spiele_.modell);
         app_.set_stufen(stufen_.modell);
         app_.set_fenster(fenster_.modell);
@@ -778,6 +800,13 @@ private:
         app_.on_zoome([this](int richtung) { zoome(richtung); });
         app_.on_fenster_geaendert([this] { slint::Timer::single_shot(std::chrono::milliseconds(0), [this] { passe_groesse_an(); }); });
         app_.on_waehle_nach_start([this](int i) { kern_.einst.schliessen = i == 1; geaendert(); });
+        app_.on_waehle_spielstaende([this](int i) {
+            if (kern_.einst.getrennt == (i == 1)) return;
+            kern_.einst.getrennt = i == 1;
+            // Im anderen Ordner gab es die Sicherung vor den Mods womöglich noch nicht
+            for (auto &s : kern_.spiele) if (s.teil == 1) s.wahl.gesichert.clear();
+            geaendert();
+        });
         app_.on_waehle_spiel([this](int i) {
             if (i == jetzt_) return;
             jetzt_ = i;
@@ -879,7 +908,12 @@ private:
         app_.on_paket_ok([this] { installiere(); });
         app_.on_paket_zu([this] { schliesse_paket(); });
         app_.on_entferne_mod([this](int i) { entferne_mod(i); });
-        app_.on_nachricht_aktion([this] { if (auto z = std::move(zurueck_)) z(); });
+        app_.on_klick_updates_suchen([this] { kern_.einst.updates ^= true; geaendert(); });
+        app_.on_updates_aktion([this] { if (updates_.empty()) suche_nach_updates(); else zeige_update(); });
+        app_.on_nachricht_aktion([this] {
+            if (update_hinweis_) { zeige_update(); return; }
+            if (auto z = std::move(zurueck_)) z();
+        });
         app_.on_mod_extra_an([this](int i) {
             Spiel &s = spiel();
             for (auto *x : mod_extras_aus(s, s.wahl.mods[i].first)) setze_extra(s, *x, "1");
@@ -1020,7 +1054,7 @@ private:
 
     void spielen() {
         Spiel &s = spiel();
-        if (startet_) return;
+        if (startet_ || update_laeuft_) return;
         if ((s.wahl.art == Nativ || s.wahl.art == Custom) && s.exe_datei().empty()) {
             int i = jetzt_;
             const bool custom = s.wahl.art == Custom;
@@ -1039,10 +1073,102 @@ private:
         startet_ = true;
         geaendert();
         // DOSBox braucht beim ersten Mal einige Sekunden, solange soll das Fenster weiter antworten
-        std::thread([this, i = jetzt_, kopie = s] {
-            Startergebnis e = starte(kopie);
+        std::thread([this, i = jetzt_, kopie = s, einst = kern_.einst] {
+            Startergebnis e = starte(kopie, einst);
             slint::invoke_from_event_loop([this, i, e] { gestartet(kern_.spiele[i], e); });
         }).detach();
+    }
+
+    // ------------------------------------------------ Updates
+
+    fs::path custom_ordner() const {
+        for (auto &s : kern_.spiele) if (s.hat_custom()) return s.custom;
+        return {};
+    }
+
+    void suche_nach_updates() {
+        if (sucht_ || update_laeuft_) return;
+        sucht_ = true;
+        updates_stand_ = "Sucht …";
+        zeige();
+        std::thread([this, custom = custom_ordner()] {
+            std::vector<Update> da;
+            const bool gut = suche_updates(custom, da);
+            slint::invoke_from_event_loop([this, da, gut] {
+                sucht_ = false;
+                updates_ = da;
+                updates_stand_ = !gut ? "GitHub ist nicht zu erreichen" : da.empty() ? "Alles ist aktuell" : da[0].name + " ist da";
+                // Nichts verdrängen, was gerade unter „Spielen“ steht
+                if (!da.empty() && !zurueck_) {
+                    update_hinweis_ = true;
+                    app_.set_nachricht(SharedString(updates_stand_ + "."));
+                    app_.set_nachricht_knopf("Ansehen");
+                }
+                zeige();
+            });
+        }).detach();
+    }
+
+    void zeige_update() {
+        if (updates_.empty() || update_laeuft_) return;
+        const Update u = updates_[0];
+        app_.set_rad(false);
+        update_hinweis_ = false;
+        app_.set_nachricht("");
+        const std::string bleibt = u.art == Update::Custom
+            ? "Deine Spielstände, eigenen Mods, SoundFonts und Einstellungen bleiben, wie sie sind. Die bisherige Fassung liegt danach im Ordner von Custom unter „Vorherige_Fassung“."
+            : "Deine Einstellungen und Spielstände bleiben, wie sie sind. Die bisherige Fassung bleibt als „Hetmann_vorher.exe“ liegen.";
+        char mb[32];
+        snprintf(mb, sizeof mb, "%.0f MB", std::max(1.0, u.groesse / 1048576.0));
+        melde(u.name, (u.neues.empty() ? "" : u.neues + "\n\n") + bleibt, std::string("Installieren (") + mb + ")", [this, u] { hole_update(u); });
+    }
+
+    void hole_update(const Update &u) {
+        if (startet_ || update_laeuft_) return;
+        if (u.art == Update::Custom && lauf_.prozess && !lauf_.prozess->beendet()) {
+            melde("Das Spiel läuft noch", "Beende es erst, danach lässt sich Custom austauschen. Das Update bleibt unter „Starter“ stehen.");
+            return;
+        }
+        update_laeuft_ = true;
+        auto sage = [this](const std::string &t) {
+            updates_stand_ = t;
+            app_.set_nachricht(SharedString(t));
+            app_.set_nachricht_knopf("");
+        };
+        sage("Lädt " + u.name + " …");
+        zeige();
+        if (update_faden_.joinable()) update_faden_.join();
+        update_faden_ = std::thread([this, u, sage, custom = custom_ordner()] {
+            const std::string fehler = spiele_ein(u, custom, [&](int p) {
+                slint::invoke_from_event_loop([this, sage, u, p] {
+                    sage("Lädt " + u.name + ", " + std::to_string(p) + " %");
+                    app_.set_updates_stand(SharedString(updates_stand_));
+                });
+                return !abbruch_;
+            });
+            slint::invoke_from_event_loop([this, u, fehler] {
+                update_laeuft_ = false;
+                app_.set_nachricht("");
+                if (!fehler.empty()) {
+                    updates_stand_ = u.name + " ist da";
+                    zeige();
+                    melde("Das Update hat nicht geklappt", fehler);
+                    return;
+                }
+                updates_.erase(updates_.begin());
+                updates_stand_ = updates_.empty() ? "Alles ist aktuell" : updates_[0].name + " ist da";
+                for (auto &s : kern_.spiele) kern_.suchen(s);
+                zeige();
+                if (u.art == Update::Custom) melde("Custom ist aktualisiert", u.name + " ist eingespielt. Du kannst gleich losspielen.");
+                else melde("Hetmann ist aktualisiert", "Die neue Fassung gilt ab dem nächsten Öffnen.", "Neu öffnen", [this] {
+                    kern_.speichern();
+                    system_::Auftrag a;
+                    a.programm = programm_;
+                    a.arbeitsordner = programm_.parent_path();
+                    if (system_::starten(a)) slint::quit_event_loop();
+                });
+            });
+        });
     }
 
     // In der Verknüpfung steht nur das Spiel. Alles andere liest der Start jedes Mal neu aus der starter.json.
@@ -1096,7 +1222,7 @@ static std::optional<Meldung> starte_ohne_fenster(const std::string &id) {
         if (art == Remaster) return Meldung{"Das Spiel startet nicht", "Den Remaster gibt es noch nicht. Wähle eine andere Startart."};
         if (art != Browser && s->daten.empty()) return Meldung{};
         if ((art == Nativ || art == Custom) && s->exe_datei().empty()) return Meldung{};
-        e = starte(*s);
+        e = starte(*s, kern.einst);
         if (!e.gesichert.empty() || kern.einst.zuletzt != id) {
             s->wahl.gesichert.insert(e.gesichert.begin(), e.gesichert.end());
             kern.einst.zuletzt = id;

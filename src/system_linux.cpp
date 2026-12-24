@@ -58,10 +58,38 @@ std::optional<fs::path> frage(const std::vector<std::string> &argumente) {
 
 namespace system_ {
 
+fs::path programmdatei() {
+    std::error_code ec;
+    return fs::read_symlink("/proc/self/exe", ec);
+}
+
 fs::path programmordner() {
     std::error_code ec;
-    fs::path p = fs::read_symlink("/proc/self/exe", ec);
-    return ec ? fs::current_path(ec) : p.parent_path();
+    fs::path p = programmdatei();
+    return p.empty() ? fs::current_path(ec) : p.parent_path();
+}
+
+bool hole(const std::string &adresse, std::string &inhalt, size_t hoechstens, const std::function<bool(size_t)> &weiter) {
+    inhalt.clear();
+    char name[] = "/tmp/hetmann_XXXXXX";
+    const int d = mkstemp(name);
+    if (d < 0) return false;
+    close(d);
+    Auftrag a;
+    a.programm = "curl";
+    a.argumente = {"-fsSL", "--connect-timeout", "10", "--speed-limit", "1", "--speed-time", "30", "--max-filesize", std::to_string(hoechstens), "-o", name, "--", adresse};
+    std::error_code ec;
+    auto p = starten(a);
+    std::optional<int> ende;
+    while (p && !(ende = p->beendet(200))) if (weiter && !weiter(fs::file_size(name, ec))) break;     // curl endet dann von selbst
+    const bool gut = ende == 0;
+    if (gut) {
+        std::ostringstream alles;
+        alles << std::ifstream(name, std::ios::binary).rdbuf();
+        inhalt = alles.str();
+    }
+    fs::remove(name, ec);
+    return gut && inhalt.size() <= hoechstens;
 }
 
 fs::path einstellungsordner() {

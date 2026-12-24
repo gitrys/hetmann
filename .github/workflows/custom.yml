@@ -1,0 +1,114 @@
+# Sieht alle sechs Stunden nach, ob es von MiauKuh oder in Custom etwas Neues gibt. Dann baut es Custom neu und legt einen
+# Entwurf für eine Veröffentlichung an. Erst wenn den jemand von Hand veröffentlicht, bietet Hetmann das Update an.
+name: Custom bauen
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: custom
+
+jobs:
+  nachsehen:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write       # sonst sind Entwürfe nicht zu sehen
+      issues: read
+    outputs:
+      bauen: ${{ steps.stand.outputs.bauen }}
+      stand: ${{ steps.stand.outputs.stand }}
+    steps:
+      - id: stand
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VON_HAND: ${{ github.event_name == 'workflow_dispatch' }}
+        run: |
+          set -euo pipefail
+          kopf() { git ls-remote --exit-code "https://github.com/$1/schicksalsklinge" "refs/heads/$2" | cut -f1; }
+          custom=$(kopf gitrys custom); miau=$(kopf MeowMuhMuhCow main)
+          stand="stand: $custom $miau"
+          # Diesen Stand gibt es schon, oder er ließ sich nicht bauen
+          da=$(gh api "repos/$GH_REPO/releases?per_page=100" --jq '.[].body // ""'
+               gh api "repos/$GH_REPO/issues?state=all&per_page=100" --jq '.[] | select(.user.login == "github-actions[bot]") | .body // ""')
+          if [ "$VON_HAND" != true ] && grep -qF "$stand" <<<"$da"; then bauen=nein; else bauen=ja; fi
+          echo "$stand, bauen: $bauen"
+          { echo "bauen=$bauen"; echo "stand=$stand"; } >> "$GITHUB_OUTPUT"
+
+  # Hier läuft fremder Quelltext durch den Compiler, deshalb darf dieser Teil nur lesen
+  bauen:
+    needs: nachsehen
+    if: needs.nachsehen.outputs.bauen == 'ja'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - run: git clone -q --depth 1 "https://github.com/${{ github.repository }}" hetmann && git -C hetmann log -1 --oneline
+      - run: sudo apt-get update -q && sudo apt-get install -qy cmake g++-mingw-w64-i686-posix zip
+      - run: |
+          set -o pipefail
+          hetmann/cmake/custom_update.sh aus klang 2>&1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: custom
+          path: aus
+          retention-days: 5
+
+  entwurf:
+    needs: [nachsehen, bauen]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: custom
+          path: aus
+      - run: |
+          set -euo pipefail
+          marke=$(cat aus/marke); titel=$(cat aus/titel)
+          [[ $marke =~ ^custom-[0-9]{8}-[0-9]{4}$ ]]
+          # Ältere Entwürfe, die nie veröffentlicht wurden, sind damit überholt
+          gh api "repos/$GH_REPO/releases?per_page=100" --jq '.[] | select(.draft and (.tag_name | startswith("custom-"))) | .id' |
+            while read -r id; do gh api -X DELETE "repos/$GH_REPO/releases/$id"; done
+          gh release create "$marke" --draft --prerelease --target "$GITHUB_SHA" --title "$titel" --notes-file aus/text.md aus/dateien/*
+          {
+            echo "GitHub hat $titel gebaut. Hetmann bietet das Update an, sobald der Entwurf veröffentlicht ist:"
+            echo
+            echo "1. [Releases](https://github.com/$GH_REPO/releases) öffnen, ganz oben steht der Entwurf."
+            echo "2. Wer mag, lädt das Zip „Custom_…“ und probiert es aus."
+            echo "3. Auf den Stift klicken, dann unten auf „Publish release“."
+            echo
+            if [ "$(cat aus/daten_neu)" = ja ]; then echo "MiauKuhs Spieldaten (SCHICK.DAT.ndp) sind anders als in Custom. Ob die Text-Mods noch passen, ist hier nicht geprüft."; fi
+          } > meldung.md
+          gh issue create --title "$titel wartet auf die Veröffentlichung" --body-file meldung.md --assignee "$GITHUB_REPOSITORY_OWNER"
+
+  fehlschlag:
+    needs: [nachsehen, bauen, entwurf]
+    if: failure() && needs.nachsehen.result == 'success'
+    runs-on: ubuntu-24.04
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      STAND: ${{ needs.nachsehen.outputs.stand }}
+    steps:
+      - run: |
+          set -euo pipefail
+          {
+            echo "MiauKuhs neuste Fassung und Custom ließen sich nicht von selbst zusammenbringen oder bauen. Was schiefging, steht hier:"
+            echo "$GITHUB_SERVER_URL/$GH_REPO/actions/runs/$GITHUB_RUN_ID"
+            echo
+            echo "Für diesen Stand versucht GitHub es nicht noch einmal von selbst. Unter Actions geht es mit „Run workflow“."
+            echo
+            echo "<!-- $STAND -->"
+          } > meldung.md
+          gh issue create --title "Custom ließ sich nicht bauen" --body-file meldung.md --assignee "$GITHUB_REPOSITORY_OWNER"

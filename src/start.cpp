@@ -68,9 +68,63 @@ static void probenlog(const Spiel &s, const fs::path &speicher) {
     system_::starten(a);
 }
 
-static fs::path speicherordner(const Spiel &s) {
+static bool ist_spielstand(const fs::path &p) {      // .MOD: was sich Lua-Skripte zu einem Spielstand merken, .JRN: das Journal
+    const std::string e = endung(p);
+    return e == ".GAM" || e == ".NAM" || e == ".CHR" || e == ".MOD" || e == ".JRN";
+}
+
+// Teil 1 speichert neben der starter.json, denn nativ 1.6 nimmt den Spielordner nicht mehr an
+static fs::path eigener_ordner(const Spiel &s, const Einstellungen &e) {
+    return e.ordner / "Spielstaende" / (!e.getrennt ? "Gemeinsam" : s.wahl.art == Custom ? "Custom" : "Nativ");
+}
+
+/* Einen neuen Ordner einmal mit den bisherigen Spielständen füllen. Die GAMES.NAM kommt zuletzt und heißt: fertig.
+ * Danach geht jeder Ordner seinen eigenen Weg, beim Umschalten wird nichts zusammengeführt und nichts überschrieben. */
+static bool erstmals_fuellen(const Spiel &s, const Einstellungen &e, const fs::path &nach) {
+    if (!finde(nach, "GAMES.NAM").empty()) return true;
+    const fs::path alle = e.ordner / "Spielstaende";
+    fs::path von;
+    if (e.getrennt && !finde(alle / "Gemeinsam", "GAMES.NAM").empty()) von = alle / "Gemeinsam";
+    else {
+        // Der Ordner, in dem zuletzt gespeichert wurde. Nativ 1.6 legt ohne Hetmann einen neben seiner EXE an.
+        fs::file_time_type neuste = fs::file_time_type::min();
+        std::vector<fs::path> orte{s.daten};
+        for (auto &o : {s.programm, s.custom}) if (!o.empty()) orte.push_back(o / "Spielstaende");
+        if (!e.getrennt) { orte.push_back(alle / "Nativ"); orte.push_back(alle / "Custom"); }
+        for (auto &o : orte) {
+            std::error_code ec;
+            if (finde(o, "GAMES.NAM").empty()) continue;
+            for (fs::directory_iterator i(o, ec), ende; !ec && i != ende; i.increment(ec)) {
+                if (endung(i->path()) != ".GAM") continue;
+                std::error_code ez;
+                auto t = fs::last_write_time(i->path(), ez);
+                if (!ez && (von.empty() || t > neuste)) { neuste = t; von = o; }
+            }
+        }
+        if (von.empty()) von = s.daten;
+    }
+    fs::path zuletzt;
+    for (std::string unter : {"Weitere_Spielstaende", ""}) {
+        std::error_code ec;
+        const fs::path o = unter.empty() ? von : von / unter;
+        if (!ist_ordner(o)) continue;
+        fs::directory_iterator i(o, ec), ende;
+        for (; !ec && i != ende; i.increment(ec)) {
+            const fs::path name = i->path().filename(), ziel = nach / unter / name;
+            const std::string n = gross(text(name));
+            if (!ist_spielstand(name) && n != "HIMMEL.AN" && n != "APFREI.AN") continue;
+            if (unter.empty() && n == "GAMES.NAM") { zuletzt = i->path(); continue; }
+            if (ist_datei(i->path()) && !ist_datei(ziel) && !kopiere(i->path(), ziel)) return false;
+        }
+        if (ec) return false;
+    }
+    return zuletzt.empty() || kopiere(zuletzt, nach / "GAMES.NAM");
+}
+
+static fs::path speicherordner(const Spiel &s, const Einstellungen &e) {
     fs::path p = s.daten;
     if (std::string v = system_::umgebung("DSA_SAVE_DIR"); !v.empty()) p = pfad(v);
+    else if (s.teil == 1) p = eigener_ordner(s, e);
     else if (!beschreibbar(p)) p = (beschreibbar(s.ordner()) ? s.ordner() : system_::einstellungsordner() / s.id) / "Spielstaende";
     ordner_anlegen(p / "TEMP");
     if (s.teil >= 2) { ordner_anlegen(p / "GAMES"); ordner_anlegen(p / "CTEMP"); }
@@ -94,8 +148,7 @@ static bool sichere_spielstaende(const Spiel &s, const fs::path &speicher, std::
         if (!ist_ordner(von)) continue;
         fs::directory_iterator i(von, ec), ende;
         for (; !ec && i != ende; i.increment(ec)) {
-            const std::string e = endung(i->path());        // .MOD: was sich Lua-Skripte zu einem Spielstand merken, .JRN: das Journal
-            if (e != ".GAM" && e != ".NAM" && e != ".CHR" && e != ".MOD" && e != ".JRN") continue;
+            if (!ist_spielstand(i->path())) continue;
             if (!kopiere(i->path(), ziel / unter / i->path().filename())) return false;
         }
         if (ec) return false;
@@ -103,12 +156,14 @@ static bool sichere_spielstaende(const Spiel &s, const fs::path &speicher, std::
     return true;
 }
 
-static Startergebnis starte_nativ(const Spiel &s) {
+static Startergebnis starte_nativ(const Spiel &s, const Einstellungen &einst) {
     Startergebnis r;
     const Wahl_ &w = s.wahl;
     fs::path exe = s.exe_datei();
     if (exe.empty()) return {"„" + s.exe[w.stufe] + "“ fehlt.", {}, {}, {}};
-    fs::path speicher = speicherordner(s);
+    fs::path speicher = speicherordner(s, einst);
+    if (gleich(speicher, eigener_ordner(s, einst)) && !erstmals_fuellen(s, einst, speicher))
+        return {"Die Spielstände ließen sich nicht nach „" + text(speicher) + "“ kopieren. Ist dort noch Platz und darf Hetmann dort schreiben?", {}, {}, {}};
     spielstaende_mitnehmen(s, speicher);
 
     if (!sichere_spielstaende(s, speicher, r.gesichert))
@@ -311,8 +366,8 @@ static Startergebnis starte_browser(const Spiel &s) {
     return r;
 }
 
-Startergebnis starte(const Spiel &s) {
-    return s.wahl.art == DOSBox ? starte_dosbox(s) : s.wahl.art == Browser ? starte_browser(s) : starte_nativ(s);
+Startergebnis starte(const Spiel &s, const Einstellungen &einst) {
+    return s.wahl.art == DOSBox ? starte_dosbox(s) : s.wahl.art == Browser ? starte_browser(s) : starte_nativ(s, einst);
 }
 
 std::string absturz_bericht(const Startergebnis &e) {

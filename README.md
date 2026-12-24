@@ -12,13 +12,15 @@ Er startet die nativen Ports von MiauKuh, unverändert. Der bisherige Starter bl
 3. `Hetmann.exe` starten und auf „Spielen“ klicken.
 
 Mehr ist nicht nötig. Hetmann findet die Spielprogramme in `Schicksalsklinge/Nativ`, `Sternenschweif/Nativ` und `Riva/Nativ`
-und liest die vorhandene `einstellungen.ini` beim ersten Start einmal ein, ohne sie zu ändern. Die Spielstände bleiben dort,
-wo sie auch beim bisherigen Starter liegen. Fehlt ein Spielordner, fragt er danach.
+und liest die vorhandene `einstellungen.ini` beim ersten Start einmal ein, ohne sie zu ändern. Die Spielstände von Teil 2 und 3
+bleiben, wo sie sind. Für Teil 1 kopiert er sie beim ersten Start in seinen eigenen Ordner `Spielstaende`. Fehlt ein Spielordner, fragt er danach.
 
 Die Spiele selbst sind nicht dabei. Nötig ist die deutsche Fassung von GOG.
 Die EXEs haben kein Windows-Zertifikat, Windows kann beim ersten Start deshalb warnen.
 
-**Wieder loswerden:** `Hetmann.exe`, `starter.json` und den Ordner `custom` löschen.
+**Wieder loswerden:** `Hetmann.exe`, `starter.json` und den Ordner `custom` löschen. Im Ordner `Spielstaende` liegen deine Spielstände von Teil 1, den also erst wegsichern.
+
+**Neue Fassung:** über die alte entpacken, dann bleiben Einstellungen und Spielstände erhalten.
 
 **Stand:** Testfassung. Alle drei Teile starten nativ, Teil 1 auch als Custom, geprüft bisher vor allem unter Linux mit Wine.
 DOSBox und Browser sind noch nicht getestet, „Remaster“ ist nur ein Platzhalter.
@@ -36,6 +38,11 @@ DOSBox und Browser sind noch nicht getestet, „Remaster“ ist nur ein Platzhal
   Mods können ein Extra voraussetzen (`braucht_extra` in der `mod.json`). Ist es aus, steht daneben „Extra anschalten“.
 - Mod-Profile merken sich, welche Mods an sind, zum Beispiel eins für jeden Durchgang
 - Mods, die den Spielverlauf ändern, sind gekennzeichnet, und vor dem ersten Start damit sichert er die Spielstände nach `Spielstand_Sicherungen`
+- Nativ und Custom teilen sich die Spielstände von Teil 1, oder jede Fassung hat ihre eigenen (Zahnrad). Sie liegen neben `Hetmann.exe` in `Spielstaende/Gemeinsam`
+  oder in `Spielstaende/Nativ` und `Spielstaende/Custom`. Ein neuer Ordner bekommt eine Kopie der bisherigen Spielstände. Umschalten löscht, überschreibt und mischt nichts
+- Beim Öffnen sieht er auf GitHub nach, ob es eine neue Fassung von Hetmann oder Custom gibt, und spielt sie auf Wunsch ein. Er lädt nur aus diesem
+  Projekt und prüft die Prüfsumme. Die bisherige Fassung bleibt liegen, Spielstände, eigene Mods und SoundFonts fasst er nicht an. Abschalten geht über das Zahnrad.
+  MiauKuhs Programme aktualisiert er nicht
 - „Verknüpfung anlegen“ legt ein Symbol auf den Desktop, das ein Spiel sofort startet, immer mit den zuletzt gewählten Einstellungen. Dahinter steckt
   `Hetmann.exe --starten schicksalsklinge` (ebenso `sternenschweif` und `riva`). Geht etwas schief, öffnet sich das Fenster und sagt, was fehlt
 - Die Oberfläche wächst mit dem Fenster oder hat eine feste Größe (Zahnrad oder Strg mit Plus, Minus und 0)
@@ -95,6 +102,15 @@ Die EXE hat 64 Bit und braucht keine weiteren DLLs.
 Das Zip zum Weitergeben macht `cmake/paket.sh <Hetmann.exe> <Custom-Ordner> <Ausgabeordner>`. Den Custom-Ordner baut
 `Nativ/tools/bauen_custom.sh` im Branch `custom`. Den Quelltext zu allem legt das Skript selbst dazu.
 
+### Custom baut sich selbst
+
+[`.github/workflows/custom.yml`](.github/workflows/custom.yml) sieht alle sechs Stunden nach, ob MiauKuh oder der Branch `custom` etwas Neues hat. Wenn ja, führt
+`cmake/custom_update.sh` beides zusammen, baut die drei EXEs und legt einen Entwurf unter Releases an, dazu ein Issue als Bescheid. Erst nach „Publish release“
+bietet Hetmann das Update an. Passen die Änderungen nicht zusammen, kommt stattdessen ein Issue mit dem Protokoll.
+
+Hetmann erkennt Updates am Namen: `custom-<Datum>-<Uhrzeit>` mit `Custom_….zip`, verglichen mit „Gebaut“ in der `STAND.txt`, und `v<Fassung>` mit `Hetmann_….zip`.
+Zum Prüfen nimmt er über die Umgebungsvariable `HETMANN_UPDATES` eine andere Adresse mit derselben JSON-Antwort.
+
 ## Aufbau
 
 | Ort | Inhalt |
@@ -102,6 +118,7 @@ Das Zip zum Weitergeben macht `cmake/paket.sh <Hetmann.exe> <Custom-Ordner> <Aus
 | `daten/spiele.json` | Was der Starter über die drei Spiele weiß: Dateinamen, Ordner, Prüfsummen |
 | `src/kern.*` | Spiele finden, Einstellungen, Extras, Mods, Klang. Kennt die Oberfläche nicht |
 | `src/modzip.*` | Mods aus einem Zip prüfen, installieren und entfernen |
+| `src/update.*` | Neue Fassungen auf GitHub suchen, prüfen und einspielen |
 | `src/start.*` | Spiel nativ, in DOSBox oder im Browser starten |
 | `src/system*` | Alles, was unter Windows und Linux anders geht |
 | `src/main.cpp` | Verbindet Kern und Oberfläche |
