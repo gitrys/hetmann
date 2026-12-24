@@ -36,6 +36,8 @@ DOSBox und Browser sind noch nicht getestet, „Remaster“ ist nur ein Platzhal
   Mods können ein Extra voraussetzen (`braucht_extra` in der `mod.json`). Ist es aus, steht daneben „Extra anschalten“.
 - Mod-Profile merken sich, welche Mods an sind, zum Beispiel eins für jeden Durchgang
 - Mods, die den Spielverlauf ändern, sind gekennzeichnet, und vor dem ersten Start damit sichert er die Spielstände nach `Spielstand_Sicherungen`
+- „Verknüpfung anlegen“ legt ein Symbol auf den Desktop, das ein Spiel sofort startet, immer mit den zuletzt gewählten Einstellungen. Dahinter steckt
+  `Hetmann.exe --starten schicksalsklinge` (ebenso `sternenschweif` und `riva`). Geht etwas schief, öffnet sich das Fenster und sagt, was fehlt
 - Die Oberfläche wächst mit dem Fenster oder hat eine feste Größe (Zahnrad oder Strg mit Plus, Minus und 0)
 
 ## Custom: Extras und Mods für Teil 1

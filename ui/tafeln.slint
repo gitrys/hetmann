@@ -1,6 +1,6 @@
 import { App, Wahl } from "app.slint";
 import { Stil } from "stil.slint";
-import { T, Info, Klick, FettText, Marke, Verweis, Spalte, Bild, GruppeVersion, GruppeBild, GruppeKlang, GruppeStart, GruppeExtras, GruppeMods, Startarten, Spielknopf, Hauptknopf, Starthinweis, Radknopf } from "teile.slint";
+import { T, Info, Klick, FettText, Marke, Verweis, Spalte, Bild, GruppeVersion, GruppeBild, GruppeKlang, GruppeStart, GruppeExtras, GruppeMods, Startarten, Spielknopf, Hauptknopf, Starthinweis, Verknuepfung, Radknopf } from "teile.slint";
 
 component Schnell inherits HorizontalLayout {
     in property <string> name;
@@ -97,7 +97,7 @@ export component Tafeln {
                 }
                 HorizontalLayout { padding-top: 12px; spacing: 12px; Startarten { feld: 78px; horizontal-stretch: 0; } Spielknopf { horizontal-stretch: 1; } }
                 Rectangle { height: 10px; }
-                Starthinweis { height: 24px; }
+                HorizontalLayout { height: 40px; spacing: 14px; Starthinweis { horizontal-stretch: 1; min-width: 100px; wrap: word-wrap; } VerticalLayout { alignment: start; Verknuepfung { min-height: 20px; } } }
             }
         }
 
@@ -120,7 +120,7 @@ export component Tafeln {
             }
             HorizontalLayout { padding-top: 14px; alignment: start; spacing: 12px; Startarten { feld: 84px; } Spielknopf { width: 420px; } }
             Rectangle { height: 10px; }
-            Starthinweis { height: 24px; }
+            HorizontalLayout { alignment: start; HorizontalLayout { width: 852px; height: 24px; spacing: 14px; Starthinweis { horizontal-stretch: 1; min-width: 100px; mitte: true; } Verknuepfung { min-height: 24px; } } }
         }
     }
 

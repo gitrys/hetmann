@@ -683,20 +683,28 @@ export component Spielknopf inherits Hauptknopf {
     geklickt => { App.spielen(); }
 }
 
+export component Verknuepfung inherits Verweis {
+    text: "Verknüpfung anlegen"; seite: right;
+    tipp: "Legt ein Symbol auf den Desktop. Es startet das Spiel sofort, immer so, wie du es hier zuletzt eingestellt hast.";
+    geklickt => { App.verknuepfen(); }
+}
+
 // Sagt, was die Startart tut, oder was sich gerade an den Mods geändert hat
 export component Starthinweis {
     in property <TextWrap> wrap: no-wrap;
+    in property <bool> mitte;               // senkrecht, für eine einzelne Zeile
+    property <length> oben: mitte ? (root.height - mass.preferred-height) / 2 : 0px;
     property <bool> neu: App.nachricht != "";
     property <length> knopf: neu && App.nachricht-knopf != "" ? mass.preferred-width + 14px : 0px;
     mass := T { visible: false; text: App.nachricht-knopf; font-size: Stil.klein; }
     t := T {
-        x: 0px; y: 0px; width: root.neu ? min(self.preferred-width, root.width - root.knopf) : root.width; height: root.height;
+        x: 0px; y: root.oben; width: root.neu ? min(self.preferred-width, root.width - root.knopf) : root.width; height: root.height - root.oben;
         text: root.neu ? App.nachricht : App.art-hinweis;
         color: root.neu ? Stil.tinte : Stil.matt;
         font-size: Stil.klein; vertical-alignment: top; overflow: elide; wrap: root.wrap;
     }
     if root.knopf > 0px: Verweis {
-        x: t.width + 14px; y: 0px; width: self.preferred-width; height: mass.preferred-height;
+        x: t.width + 14px; y: root.oben; width: self.preferred-width; height: mass.preferred-height;
         text: App.nachricht-knopf; geklickt => { App.nachricht-aktion(); }
     }
 }

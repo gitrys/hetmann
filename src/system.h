@@ -39,6 +39,8 @@ std::string umgebung(const char *name);
 
 std::unique_ptr<Prozess> starten(const Auftrag &a);
 bool oeffnen(const std::string &adresse_oder_ordner);
+// Symbol auf dem Desktop, das den Starter mit diesen Argumenten aufruft. Ein fremdes gleichen Namens bleibt stehen. Leer = ging nicht.
+std::optional<fs::path> verknuepfe(const std::string &name, const std::string &argumente, const std::string &beschreibung);
 
 std::optional<fs::path> ordner_waehlen(const std::string &titel, const fs::path &beginn);
 std::optional<fs::path> datei_waehlen(const std::string &titel, const std::string &art, const std::vector<std::string> &endungen, const fs::path &beginn);

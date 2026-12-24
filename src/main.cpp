@@ -6,6 +6,7 @@
 #include <cmath>
 #include <deque>
 #include <numeric>
+#include <optional>
 #include <thread>
 
 using slint::SharedString;
@@ -47,6 +48,16 @@ static std::string ohne_rand(std::string s) {
     return s;
 }
 
+struct Meldung { std::string titel, text; };
+
+// Wie ein gestartetes Spiel endete, nach so vielen Sekunden. Ohne Titel war alles in Ordnung.
+static Meldung ende_meldung(const Startergebnis &e, int rueckgabe, int sekunden) {
+    std::string bericht = absturz_bericht(e);
+    if (!bericht.empty()) return {"Das Spiel ist abgestürzt", bericht};
+    if (rueckgabe != 0 && sekunden < 3) return {"Das Spiel hat sich gleich wieder beendet", "Rückgabewert " + std::to_string(rueckgabe) + "."};
+    return {};
+}
+
 class Fenster {
 public:
     Fenster() : ui_(Hetmann::create()), app_(ui_->global<App>()) {
@@ -58,6 +69,14 @@ public:
         verbinde();
         zeige();
         if (kern_.einst.breite > 0) ui_->window().set_size(slint::LogicalSize({(float)kern_.einst.breite, (float)kern_.einst.hoehe}));
+    }
+
+    // Nach einem missglückten Start über die Verknüpfung. Ohne Titel versucht es das Fenster selbst und sagt, was fehlt.
+    void zeige_fehler(const std::string &id, const Meldung &m) {
+        for (size_t i = 0; i < kern_.spiele.size(); ++i) if (kern_.spiele[i].id == id) jetzt_ = (int)i;
+        zeige();
+        if (!m.titel.empty()) melde(m.titel, m.text);
+        else if (!spiel().daten.empty()) spielen();
     }
 
     void laufen() {
@@ -271,11 +290,11 @@ private:
     static std::string art_text(const Spiel &s, Startart art) {
         const std::string &f = art == Nativ ? s.fassung_nativ : s.fassung, nr = f.empty() ? "" : " " + f;
         switch (art) {
-        case Nativ: return "Startet die Fassung" + nr + " von MiauKuh, unverändert." + (s.hat_custom() ? " Extras und Mods gibt es bei Custom." : "");
+        case Nativ: return "Startet MiauKuhs Fassung" + nr + " unverändert." + (s.hat_custom() ? " Extras und Mods gibt es bei Custom." : "");
         case Custom: return !s.hat_custom() ? "Gibt es bisher nur für die Schicksalsklinge." : s.custom.empty() ? "Die Custom-Fassung wurde nicht gefunden. „Spielen“ fragt nach dem Ordner."
             : "Startet Custom mit Extras und Mods." + (s.koennen.fassung.empty() ? "" : " Beruht auf der Fassung " + s.koennen.fassung + " von MiauKuh.");
-        case DOSBox: return s.hat_klang() ? "Startet die DOS-Fassung" + nr + ". Klang, Skalierung, Mods und die meisten Extras gelten hier nicht." : "Startet die DOS-Fassung" + nr + ". Die Skalierung gilt hier nicht.";
-        case Browser: return "Öffnet die Browser-Fassung auf der Seite von MiauKuh. Vom Starter gelten hier nur Version und Intro.";
+        case DOSBox: return s.hat_klang() ? "Startet die DOS-Fassung" + nr + ", ohne Mods, Skalierung und die meisten Extras." : "Startet die DOS-Fassung" + nr + ". Die Skalierung gilt hier nicht.";
+        case Browser: return "Öffnet MiauKuhs Browser-Fassung. Vom Starter gelten nur Version und Intro.";
         default: return "Dasselbe Spiel mit neuer Grafik. Diese Fassung gibt es noch nicht.";
         }
     }
@@ -932,6 +951,7 @@ private:
         });
 
         app_.on_spielen([this] { spielen(); });
+        app_.on_verknuepfen([this] { verknuepfen(); });
         app_.on_meldung_aktion([this] {
             app_.set_meldung_titel("");
             if (auto a = std::move(aktion_)) a();
@@ -1023,6 +1043,14 @@ private:
         }).detach();
     }
 
+    // In der Verknüpfung steht nur das Spiel. Alles andere liest der Start jedes Mal neu aus der starter.json.
+    void verknuepfen() {
+        const Spiel &s = spiel();
+        auto p = system_::verknuepfe(s.kurz, "--starten " + s.id, "Startet " + s.name + " über " STARTER_NAME " mit den zuletzt gewählten Einstellungen");
+        if (!p) { melde("Die Verknüpfung ließ sich nicht anlegen", "Auf den Desktop kann nicht geschrieben werden, oder dort liegt schon etwas mit diesem Namen."); return; }
+        merke("„" + text(p->stem()) + "“ liegt jetzt auf dem Desktop.", {});
+    }
+
     void gestartet(Spiel &s, const Startergebnis &e) {
         startet_ = false;
         if (!e.gesichert.empty()) {
@@ -1045,15 +1073,48 @@ private:
                 return;
             }
             waechter_.stop();
-            std::string bericht = absturz_bericht(lauf_);
+            const Meldung m = ende_meldung(lauf_, *ende, *sekunden);
             lauf_ = {};
-            if (!bericht.empty()) melde("Das Spiel ist abgestürzt", bericht);
-            else if (*ende != 0 && *sekunden < 3) melde("Das Spiel hat sich gleich wieder beendet", "Rückgabewert " + std::to_string(*ende) + ".");
+            if (!m.titel.empty()) melde(m.titel, m.text);
             else if (kern_.einst.schliessen) slint::quit_event_loop();
         });
     }
 };
 
-int main() {
-    Fenster().laufen();
+/* Start über die Verknüpfung: dasselbe wie „Spielen“, aber ohne Fenster. Bleibt bis zum Ende des Spiels da,
+ * um einen Absturz melden zu können. Leer = alles gut, sonst soll sich das Fenster öffnen. */
+static std::optional<Meldung> starte_ohne_fenster(const std::string &id) {
+    Startergebnis e;
+    {
+        Kern kern;
+        kern.laden();
+        auto s = std::find_if(kern.spiele.begin(), kern.spiele.end(), [&](const Spiel &x) { return x.id == id; });
+        if (s == kern.spiele.end()) return Meldung{"Dieses Spiel gibt es hier nicht", "Die Verknüpfung meint „" + id + "“. Lege sie am besten neu an."};
+        const Startart art = s->wahl.art;
+        if (art == Remaster) return Meldung{"Das Spiel startet nicht", "Den Remaster gibt es noch nicht. Wähle eine andere Startart."};
+        if (art != Browser && s->daten.empty()) return Meldung{};
+        if ((art == Nativ || art == Custom) && s->exe_datei().empty()) return Meldung{};
+        e = starte(*s);
+        if (!e.gesichert.empty() || kern.einst.zuletzt != id) {
+            s->wahl.gesichert.insert(e.gesichert.begin(), e.gesichert.end());
+            kern.einst.zuletzt = id;
+            kern.speichern();
+        }
+    }
+    if (!e.fehler.empty()) return Meldung{"Das Spiel startet nicht", e.fehler};
+    if (!e.prozess) return {};
+    for (int sekunden = 0;; ++sekunden) if (auto ende = e.prozess->beendet(1000)) {
+        Meldung m = ende_meldung(e, *ende, sekunden);
+        if (m.titel.empty()) return {};
+        return m;
+    }
+}
+
+int main(int argc, char **argv) {
+    const std::string id = argc == 3 && std::string(argv[1]) == "--starten" ? argv[2] : "";
+    std::optional<Meldung> fehler;
+    if (!id.empty() && !(fehler = starte_ohne_fenster(id))) return 0;
+    Fenster fenster;
+    if (fehler) fenster.zeige_fehler(id, *fehler);
+    fenster.laufen();
 }

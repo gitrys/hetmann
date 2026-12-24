@@ -3,6 +3,8 @@
 #include <cstdio>
 #include <cstdlib>
 #include <fcntl.h>
+#include <fstream>
+#include <sstream>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -95,6 +97,29 @@ bool oeffnen(const std::string &ziel) {
     a.programm = "xdg-open";
     a.argumente = {ziel};
     return starten(a) != nullptr;
+}
+
+std::optional<fs::path> verknuepfe(const std::string &name, const std::string &argumente, const std::string &beschreibung) {
+    std::error_code ec;
+    auto gefragt = frage({"xdg-user-dir", "DESKTOP"});
+    fs::path desktop = gefragt ? *gefragt : pfad(umgebung("HOME")) / "Desktop";
+    if (!fs::is_directory(desktop, ec)) return {};
+    const std::string aufruf = "\"" + text(fs::read_symlink("/proc/self/exe", ec)) + "\" " + argumente;
+    auto unsere = [&](const fs::path &p) {
+        if (!fs::exists(p, ec)) return true;
+        std::ostringstream alt;
+        alt << std::ifstream(p).rdbuf();
+        return alt.str().find(argumente + "\n") != std::string::npos;
+    };
+    fs::path ziel = desktop / (name + ".desktop");
+    if (!unsere(ziel)) ziel = desktop / (name + " (" STARTER_NAME ").desktop");
+    if (!unsere(ziel)) return {};
+    std::ofstream d(ziel);
+    d << "[Desktop Entry]\nType=Application\nName=" << name << "\nComment=" << beschreibung << "\nExec=" << aufruf << "\n";
+    d.close();
+    if (!d) return {};
+    fs::permissions(ziel, fs::perms::owner_exec, fs::perm_options::add, ec);
+    return ziel;
 }
 
 std::optional<fs::path> ordner_waehlen(const std::string &titel, const fs::path &beginn) {

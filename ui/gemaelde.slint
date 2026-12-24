@@ -1,6 +1,6 @@
 import { App, Seite, Wahl } from "app.slint";
 import { Stil } from "stil.slint";
-import { T, Info, Klick, Pfeil, Verweis, Spalte, Bild, KlangListe, ExtrasListe, ModsListe, Profilzeile, Infozeichen, Lautstaerke, Startarten, Spielknopf, Hauptknopf, Starthinweis, Radknopf } from "teile.slint";
+import { T, Info, Klick, Pfeil, Verweis, Spalte, Bild, KlangListe, ExtrasListe, ModsListe, Profilzeile, Infozeichen, Lautstaerke, Startarten, Spielknopf, Hauptknopf, Starthinweis, Verknuepfung, Radknopf } from "teile.slint";
 
 component Zeile {
     in property <int> nr;
@@ -131,10 +131,11 @@ export component Gemaelde {
                     if App.hat-mods: Zeile { name: "Mods"; weiter: true; wert: App.mods-an + " von " + App.mods-zahl + " an"; aus: App.mods-aus; geklickt => { App.seite = Seite.mods; } }
                 }
                 if App.spiele[App.spiel].bereit: VerticalLayout {
-                    padding-top: 18px; spacing: 12px;
+                    padding-top: 18px; spacing: 10px;
                     Spielknopf { min-height: 62px; }
                     Startarten { min-height: 48px; groesse: 16px; }
                     Starthinweis { height: 52px; wrap: word-wrap; }
+                    HorizontalLayout { alignment: end; Verknuepfung { min-height: 24px; } }
                 }
             }
         }

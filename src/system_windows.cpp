@@ -211,6 +211,55 @@ bool oeffnen(const std::string &ziel) {
     return (INT_PTR)ShellExecuteW(nullptr, L"open", breit(ziel).c_str(), nullptr, nullptr, SW_SHOWNORMAL) > 32;
 }
 
+std::optional<fs::path> verknuepfe(const std::string &name, const std::string &argumente, const std::string &beschreibung) {
+    PWSTR w = nullptr;
+    fs::path desktop;
+    if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_Desktop, KF_FLAG_CREATE, nullptr, &w))) desktop = w;
+    CoTaskMemFree(w);
+    if (desktop.empty()) return {};
+    std::optional<fs::path> ergebnis;
+    HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    // Öffnet die Datei an dieser Stelle, wenn es sie schon gibt: true = frei oder von uns
+    auto unsere = [&](const fs::path &p) {
+        std::error_code ec;
+        if (!fs::exists(p, ec)) return true;
+        IShellLinkW *l = nullptr;
+        IPersistFile *d = nullptr;
+        wchar_t alt[1024] = L"";
+        if (SUCCEEDED(CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&l)))) {
+            if (SUCCEEDED(l->QueryInterface(IID_PPV_ARGS(&d)))) {
+                if (SUCCEEDED(d->Load(p.c_str(), STGM_READ))) l->GetArguments(alt, 1024);
+                d->Release();
+            }
+            l->Release();
+        }
+        return breit(argumente) == alt;
+    };
+    fs::path ziel = desktop / breit(name + ".lnk");
+    if (!unsere(ziel)) ziel = desktop / breit(name + " (" STARTER_NAME ").lnk");
+    std::wstring exe(32768, L'\0');
+    exe.resize(GetModuleFileNameW(nullptr, exe.data(), (DWORD)exe.size()));
+    IShellLinkW *l = nullptr;
+    if (unsere(ziel) && SUCCEEDED(CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&l)))) {
+        l->SetPath(exe.c_str());
+        l->SetArguments(breit(argumente).c_str());
+        l->SetWorkingDirectory(programmordner().c_str());
+        l->SetIconLocation(exe.c_str(), 0);
+        l->SetDescription(breit(beschreibung).c_str());
+        IPersistFile *d = nullptr;
+        if (SUCCEEDED(l->QueryInterface(IID_PPV_ARGS(&d)))) {
+            if (SUCCEEDED(d->Save(ziel.c_str(), TRUE))) {
+                ergebnis = ziel;
+                SHChangeNotify(SHCNE_CREATE, SHCNF_PATHW, ziel.c_str(), nullptr);
+            }
+            d->Release();
+        }
+        l->Release();
+    }
+    if (SUCCEEDED(com)) CoUninitialize();
+    return ergebnis;
+}
+
 std::optional<fs::path> ordner_waehlen(const std::string &titel, const fs::path &beginn) { return dialog(titel, beginn, true, "", {}); }
 std::optional<fs::path> datei_waehlen(const std::string &titel, const std::string &art, const std::vector<std::string> &endungen, const fs::path &beginn) {
     return dialog(titel, beginn, false, art, endungen);
