@@ -7,5 +7,3 @@
 453: LÄSST!>. => LÄSST!>
 # nur 1.5u (Fehler im Datenpatch)
 682: BRONZEFALSCHE, => BRONZEFLASCHE,
-# nur 1.5u (Fehler im Datenpatch)
-729: DER HERBERGE => DER HERBERGE.
