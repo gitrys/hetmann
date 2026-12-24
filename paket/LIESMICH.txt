@@ -9,13 +9,25 @@ Extras bei. Der bisherige Starter bleibt, wie er ist.
 Ausprobieren
 ------------
 
-1. Hetmann.exe und den Ordner custom zusammen in den Ordner legen, in dem
-   NORDLANDTRILOGIE.EXE liegt.
-2. Hetmann.exe starten und auf "Spielen" klicken.
+Nötig ist die deutsche GOG-Fassung der Spiele. Für die Schicksalsklinge mit
+Custom reicht das. Für "Nativ" braucht es dazu die Windows-Ports von MiauKuh,
+am bequemsten aus dem Gesamtpaket:
+https://github.com/MeowMuhMuhCow/nordlandtrilogie/releases
+Einzeln geladene Ports gehen auch.
 
-Eine vorhandene einstellungen.ini liest er beim ersten Start einmal ein und
-ändert sie nicht. Seine eigenen Einstellungen stehen in starter.json daneben.
-Fehlt ein Spielordner, fragt er danach. Nötig ist die deutsche GOG-Fassung.
+1. Alles in einen eigenen Ordner entpacken. Hetmann.exe und der Ordner custom
+   bleiben zusammen.
+2. Hetmann.exe starten und "Nativ" oder "Custom" anklicken.
+3. Auf "Spielen" klicken. Findet Hetmann ein Spiel oder einen Port nicht, fragt
+   er nach dem Ordner und merkt ihn sich.
+
+Ohne Nachfrage findet er die Ports, wenn Hetmann.exe und custom im Ordner des
+Gesamtpakets liegen, oder wenn die Ports neben Hetmann.exe in
+Schicksalsklinge\Nativ, Sternenschweif\Nativ und Riva\Nativ stecken.
+
+Liegt daneben die einstellungen.ini von MiauKuhs Starter, liest er sie beim
+ersten Start einmal ein und ändert sie nicht. Seine eigenen Einstellungen stehen
+in starter.json.
 
 Die EXEs haben kein Windows-Zertifikat. Windows kann deshalb beim ersten Start
 warnen. Ihre SHA-256 stehen in PRUEFSUMME.txt.
