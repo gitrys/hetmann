@@ -339,7 +339,27 @@ static bool lies_mod(const fs::path &ordner, Mod &m) {
     return true;
 }
 
-// Reihenfolge und Haken bleiben, neue Mods kommen ausgeschaltet ans Ende
+std::vector<Modliste> mods_je_sektion(const Wahl_ &w) {
+    std::vector<Modliste> r;
+    size_t i = 0;
+    for (auto &x : w.sektionen) {
+        const size_t n = std::min(x.anzahl, w.mods.size() - i);
+        r.emplace_back(w.mods.begin() + i, w.mods.begin() + i + n);
+        i += n;
+    }
+    r.emplace_back(w.mods.begin() + i, w.mods.end());
+    return r;
+}
+
+void setze_mods(Wahl_ &w, const std::vector<Modliste> &je_sektion) {
+    w.mods.clear();
+    for (size_t i = 0; i < je_sektion.size(); ++i) {
+        if (i < w.sektionen.size()) w.sektionen[i].anzahl = je_sektion[i].size();
+        w.mods.insert(w.mods.end(), je_sektion[i].begin(), je_sektion[i].end());
+    }
+}
+
+// Reihenfolge, Sektionen und Haken bleiben, neue Mods kommen ausgeschaltet ans Ende
 static void lies_mods(Spiel &s) {
     s.mods.clear();
     for (auto &p : inhalt(mods_ordner(s))) {
@@ -347,11 +367,15 @@ static void lies_mods(Spiel &s) {
         m.id = text(p.filename());
         if (ist_ordner(p) && mod_id_ok(m.id) && lies_mod(p, m)) s.mods[m.id] = m;
     }
-    std::vector<std::pair<std::string, bool>> neu;
+    auto alle = mods_je_sektion(s.wahl);
     std::set<std::string> schon;
-    for (auto &m : s.wahl.mods) if (s.mods.count(m.first) && schon.insert(m.first).second) neu.push_back(m);
-    for (auto &[id, m] : s.mods) if (schon.insert(id).second) neu.push_back({id, false});
-    s.wahl.mods = neu;
+    for (auto &teil : alle) {
+        Modliste neu;
+        for (auto &m : teil) if (s.mods.count(m.first) && schon.insert(m.first).second) neu.push_back(m);
+        teil = neu;
+    }
+    for (auto &[id, m] : s.mods) if (schon.insert(id).second) alle.back().push_back({id, false});
+    setze_mods(s.wahl, alle);
 }
 
 bool mod_gilt(const Spiel &s, const Mod &m) {
@@ -713,6 +737,8 @@ void Kern::laden() {
             if (auto x = w.find("extras"); x != w.end() && x->is_object()) for (auto &[n, v] : x->items()) if (v.is_string()) s.wahl.extras[n] = v.get<std::string>();
             if (auto m = w.find("mods"); m != w.end() && m->is_array())
                 for (auto &e : *m) if (e.is_object() && mod_id_ok(wort(e, "id"))) s.wahl.mods.push_back({wort(e, "id"), haken(e, "an")});
+            if (auto x = w.find("sektionen"); x != w.end() && x->is_array())
+                for (auto &e : *x) if (e.is_object()) s.wahl.sektionen.push_back({wort(e, "name", "Sektion"), haken(e, "zu"), (size_t)std::max(0L, zahl(e, "anzahl"))});
         }
     }
     for (Spiel &s : spiele) suchen(s);
@@ -738,6 +764,8 @@ void Kern::speichern() {
         for (auto &[n, v] : s.wahl.extras) w["extras"][n] = v;
         w["mods"] = json::array();
         for (auto &[id, an] : s.wahl.mods) w["mods"].push_back({{"id", id}, {"an", an}});
+        w["sektionen"] = json::array();
+        for (auto &x : s.wahl.sektionen) w["sektionen"].push_back({{"name", x.name}, {"zu", x.zu}, {"anzahl", x.anzahl}});
         j["spiele"][s.id] = w;
     }
     std::error_code ec;

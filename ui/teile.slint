@@ -35,7 +35,10 @@ export component Klick {
     in property <bool> schalter;            // hat einen Zustand: an oder aus
     in property <bool> an;
     out property <bool> drauf: ta.has-hover && aktiv;
+    in property <bool> ziehbar;             // meldet beim Ziehen den Zeiger im Fenster, dann gilt es nicht als Klick
     callback geklickt();
+    callback gezogen(length, length);
+    callback losgelassen();
     accessible-role: button;
     accessible-label: name;
     accessible-description: tipp;
@@ -46,7 +49,20 @@ export component Klick {
     ta := TouchArea {
         enabled: root.aktiv;
         mouse-cursor: root.aktiv ? pointer : default;
-        clicked => { root.geklickt(); }
+        property <bool> zog;
+        clicked => { if (!self.zog) { root.geklickt(); } }
+        moved => {
+            if (root.ziehbar && self.pressed && (self.zog || abs(self.mouse-y - self.pressed-y) > 6px || abs(self.mouse-x - self.pressed-x) > 12px)) {
+                self.zog = true;
+                root.gezogen(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+            }
+        }
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.down) {
+                self.zog = false;
+                if (App.benennt >= 0) { App.fokus-weg += 1; }
+            } else if (e.kind != PointerEventKind.move && self.zog) { root.losgelassen(); }
+        }
     }
     fs := FocusScope {
         width: 0px; height: 0px;
@@ -57,7 +73,7 @@ export component Klick {
         }
     }
     @children
-    if root.tipp != "": Tooltip { Tippfeld { text: root.tipp; } }
+    if root.tipp != "" && App.zieht < 0: Tooltip { Tippfeld { text: root.tipp; } }
     if fs.has-focus: Rectangle { x: -3px; y: 0px; width: parent.width + 6px; border-width: 1px; border-color: Stil.akzent; }
 }
 
@@ -149,6 +165,13 @@ export component Spalte {
         content-height: max(self.height, inhalt.preferred-height);
         inhalt := VerticalLayout { width: f.width; alignment: start; @children }
     }
+    // Eine Mod am Rand festhalten blättert weiter
+    property <length> zy: App.zieh-y - self.absolute-position.y;
+    Timer {
+        interval: 16ms;
+        running: App.zieht >= 0 && root.mehr > 0px && App.zieh-x > root.absolute-position.x && App.zieh-x < root.absolute-position.x + root.width && (root.zy < 36px || root.zy > root.height - 36px);
+        triggered => { f.content-y = clamp(f.content-y + (root.zy < 36px ? 6px : -6px), -root.mehr, 0px); }
+    }
     if root.mehr > 0px: Rectangle {
         x: parent.width - 8px; width: 8px;
         ziehen := TouchArea {
@@ -170,11 +193,15 @@ export component Gruppe {
     in property <string> verweis;
     in property <string> verweis-tipp;
     callback verweis-geklickt();
+    in property <string> verweis2;          // steht davor
+    in property <string> verweis2-tipp;
+    callback verweis2-geklickt();
     VerticalLayout {
         padding-bottom: Stil.brief ? 14px : 24px;
         HorizontalLayout {
             spacing: 12px;
             T { text: root.titel; font-weight: Stil.fett; font-size: Stil.brief ? 19px : 17px; height: 30px; horizontal-stretch: 1; }
+            if root.verweis2 != "": Verweis { text: root.verweis2; tipp: root.verweis2-tipp; geklickt => { root.verweis2-geklickt(); } }
             if root.verweis != "": Verweis { text: root.verweis; tipp: root.verweis-tipp; geklickt => { root.verweis-geklickt(); } }
         }
         Rectangle { height: max(1px, 1phx); background: Stil.linie; }
@@ -340,58 +367,136 @@ component Verlaufszeichen inherits VerticalLayout {
     Image { width: 14px; height: 14px; source: @image-url("bilder/wuerfel.svg"); colorize: root.farbe; }
 }
 
-export component ModsListe {
-    VerticalLayout {
-        for m[i] in App.mods: VerticalLayout {
+component Knopfbild inherits Klick {
+    in property <image> bild;
+    width: 18px;
+    Image { width: 14px; height: 14px; source: root.bild; colorize: root.aktiv ? Stil.tinte : Stil.rand; }
+}
+
+component Sektionskopf inherits HorizontalLayout {
+    in property <ModZeile> m;
+    property <bool> eigene: m.nr >= 0;          // nicht „Ohne Sektion“
+    property <bool> benennt: eigene && App.benennt == m.nr;
+    height: Stil.zeile;
+    if !root.benennt: Klick {
+        aktiv: root.eigene; name: "Sektion " + m.name; tipp: root.eigene ? (m.offen ? "Zuklappen" : "Aufklappen") : "";
+        geklickt => { App.klappe-sektion(m.nr); }
+        HorizontalLayout {
+            spacing: 6px;
             HorizontalLayout {
-                height: Stil.zeile;
-                Klick {
-                    width: Stil.einzug;
-                    aktiv: !m.aus; name: m.name; tipp: m.tipp; accessible-role: checkbox; schalter: true; an: m.an;
-                    geklickt => { App.klick-mod(i); }
-                    Marke { x: 0px; an: m.an; aus: m.aus; farbe: Stil.farbe-von(m.an, m.aus); }
-                }
-                Klick {
-                    name: m.name + (m.verlauf ? ", ändert den Spielverlauf" : "") + ", Erklärung"; tipp: m.tipp;
-                    geklickt => { App.klappe-mod(i); }
-                    HorizontalLayout {
-                        spacing: 4px;
-                        T { text: m.name; color: Stil.farbe-von(m.an, m.aus); horizontal-stretch: 1; overflow: elide; min-width: 40px; }
-                        // Eine Stelle für beides, damit der Name Platz hat. Mit Warnung ist der Würfel gefärbt.
-                        if m.verlauf: Verlaufszeichen { farbe: m.warnung ? Stil.warnung : m.aus ? Stil.aus : Stil.matt; }
-                        if !m.verlauf: T { width: 14px; horizontal-alignment: center; text: m.warnung ? "!" : ""; color: Stil.warnung; font-weight: Stil.fett; }
-                        VerticalLayout { alignment: center; Pfeil { offen: m.offen; } }
-                    }
-                }
-                Rectangle { width: 2px; }
-                Klick {
-                    width: 18px; aktiv: !m.erste; name: m.name + " nach oben"; tipp: "Nach oben schieben. Überschneiden sich zwei Mods, gewinnt die obere."; geklickt => { App.schiebe-mod(i, -1); }
-                    Image { width: 14px; height: 14px; source: @image-url("bilder/hoch.svg"); colorize: m.erste ? Stil.rand : Stil.tinte; }
-                }
-                Klick {
-                    width: 18px; aktiv: !m.letzte; name: m.name + " nach unten"; tipp: "Nach unten schieben. Überschneiden sich zwei Mods, gewinnt die obere."; geklickt => { App.schiebe-mod(i, 1); }
-                    Image { width: 14px; height: 14px; source: @image-url("bilder/runter.svg"); colorize: m.letzte ? Stil.rand : Stil.tinte; }
-                }
+                width: Stil.einzug - 6px;
+                VerticalLayout { alignment: center; if root.eigene: Pfeil { drehung: m.offen ? 0deg : -90deg; } }
             }
-            if m.offen: VerticalLayout {
-                padding-left: Stil.einzug; padding-bottom: 10px; spacing: 4px;
-                Info { text: m.info; }
-                if m.liste: HorizontalLayout {
-                    alignment: start;
-                    Verweis { text: "Alle Änderungen ansehen"; tipp: "Öffnet eine Textdatei, in der jede Änderung mit „von“ und „nach“ steht."; geklickt => { App.oeffne-mod-liste(i); } }
-                }
-                if m.verlauf: Info { text: "Ändert den Spielverlauf. Was diese Mod ändert, bleibt in deinen Spielständen. Vor dem ersten Start damit legt der Starter eine Sicherung an."; }
-                if m.konflikte != "": Info { text: "Mögliche Konflikte: " + m.konflikte; }
-                if m.hat-status: T { text: m.status; height: 22px; font-size: Stil.klein; color: m.warnung ? Stil.warnung : Stil.matt; overflow: elide; }
-            }
+            T { text: m.name; color: root.eigene ? Stil.tinte : Stil.matt; font-weight: Stil.fett; horizontal-stretch: 1; overflow: elide; min-width: 40px; }
+            T { text: m.zahl; color: Stil.matt; font-size: Stil.klein; }
         }
-        if App.mods.length == 0: Info { text: "Noch keine Mods. Jede Mod ist ein eigener Ordner im Mods-Ordner."; }
+    }
+    if root.benennt: HorizontalLayout {
+        padding-left: Stil.einzug;
+        Rectangle {
+            horizontal-stretch: 1;
+            eingabe := TextInput {
+                text: m.name;
+                single-line: true;
+                vertical-alignment: center;
+                color: Stil.tinte; font-size: Stil.text; font-family: Stil.schrift; font-weight: Stil.fett;
+                selection-background-color: Stil.akzent; selection-foreground-color: Stil.akzent-tinte;
+                accessible-label: "Name der Sektion";
+                init => { self.focus(); self.select-all(); }
+                accepted => { App.fokus-weg += 1; }
+                key-pressed(e) => {
+                    if (e.text == Key.Escape) { self.text = m.name; App.fokus-weg += 1; return accept; }
+                    return reject;
+                }
+                changed has-focus => { if (!self.has-focus && App.benennt == m.nr) { App.benenne-sektion(m.nr, self.text); } }
+            }
+            Rectangle { y: parent.height / 2 + Stil.text * 0.62; height: 1px; background: Stil.akzent; }
+        }
+    }
+    if root.eigene: HorizontalLayout {
+        padding-left: 6px;
+        Knopfbild { bild: @image-url("bilder/stift.svg"); name: m.name + " umbenennen"; tipp: "Umbenennen"; geklickt => { App.benennt = m.nr; } }
+        Knopfbild { bild: @image-url("bilder/weg.svg"); name: m.name + " auflösen"; tipp: "Sektion auflösen. Ihre Mods bleiben und stehen danach unter „Ohne Sektion“."; geklickt => { App.loesche-sektion(m.nr); } }
+        Knopfbild { bild: @image-url("bilder/hoch.svg"); aktiv: !m.erste; name: m.name + " nach oben"; tipp: "Sektion mit ihren Mods nach oben schieben"; geklickt => { App.schiebe-sektion(m.nr, -1); } }
+        Knopfbild { bild: @image-url("bilder/runter.svg"); aktiv: !m.letzte; name: m.name + " nach unten"; tipp: "Sektion mit ihren Mods nach unten schieben"; geklickt => { App.schiebe-sektion(m.nr, 1); } }
+    }
+}
+
+component Modkopf inherits HorizontalLayout {
+    in property <ModZeile> m;
+    height: Stil.zeile;
+    Klick {
+        width: Stil.einzug;
+        aktiv: !m.aus; name: m.name; tipp: m.tipp; accessible-role: checkbox; schalter: true; an: m.an;
+        geklickt => { App.klick-mod(m.nr); }
+        Marke { x: 0px; an: m.an; aus: m.aus; farbe: Stil.farbe-von(m.an, m.aus); }
+    }
+    Klick {
+        name: m.name + (m.verlauf ? ", ändert den Spielverlauf" : "") + ", Erklärung"; tipp: m.tipp;
+        geklickt => { App.klappe-mod(m.nr); }
+        ziehbar: true;
+        gezogen(x, y) => { App.zieht-name = m.name; App.zieh-x = x; App.zieh-y = y; App.zieht = m.nr; }
+        losgelassen => {
+            if (App.zieht >= 0 && App.ziel >= 0) { App.lege-mod(App.zieht, App.ziel, App.ziel-unten); }
+            App.zieht = -1;
+        }
+        HorizontalLayout {
+            spacing: 4px;
+            T { text: m.name; color: Stil.farbe-von(m.an, m.aus); horizontal-stretch: 1; overflow: elide; min-width: 40px; }
+            // Eine Stelle für beides, damit der Name Platz hat. Mit Warnung ist der Würfel gefärbt.
+            if m.verlauf: Verlaufszeichen { farbe: m.warnung ? Stil.warnung : m.aus ? Stil.aus : Stil.matt; }
+            if !m.verlauf: T { width: 14px; horizontal-alignment: center; text: m.warnung ? "!" : ""; color: Stil.warnung; font-weight: Stil.fett; }
+            VerticalLayout { alignment: center; Pfeil { offen: m.offen; } }
+        }
+    }
+    Rectangle { width: 2px; }
+    Knopfbild { bild: @image-url("bilder/hoch.svg"); aktiv: !m.erste; name: m.name + " nach oben"; tipp: "Nach oben schieben. Überschneiden sich zwei Mods, gewinnt die obere."; geklickt => { App.schiebe-mod(m.nr, -1); } }
+    Knopfbild { bild: @image-url("bilder/runter.svg"); aktiv: !m.letzte; name: m.name + " nach unten"; tipp: "Nach unten schieben. Überschneiden sich zwei Mods, gewinnt die obere."; geklickt => { App.schiebe-mod(m.nr, 1); } }
+}
+
+export component ModsListe {
+    property <bool> ueber: App.zieht >= 0 && App.zieh-x > root.absolute-position.x - 40px && App.zieh-x < root.absolute-position.x + root.width + 40px;
+    VerticalLayout {
+        for m[i] in App.mods: zeile := Rectangle {
+            // Wo eine gezogene Mod landen würde: 0 = nicht hier, 1 = darüber, 2 = darunter. In eine Überschrift fällt sie immer hinein.
+            property <length> y0: App.zieh-y - self.absolute-position.y;
+            property <int> ziel: !root.ueber || (y0 < 0 && i > 0) || (y0 >= self.height && i < App.mods.length - 1) ? 0 : y0 < self.height / 2 && !m.kopf ? 1 : 2;
+            changed ziel => {
+                if (self.ziel > 0) { App.ziel = i; App.ziel-unten = self.ziel == 2; }
+                else if (App.ziel == i) { App.ziel = -1; }
+            }
+            VerticalLayout {
+                if m.kopf: Sektionskopf { m: m; }
+                if !m.kopf: Modkopf { m: m; opacity: App.zieht == m.nr ? 0.4 : 1; }
+                if !m.kopf && m.offen: VerticalLayout {
+                    padding-left: Stil.einzug; padding-bottom: 10px; spacing: 4px;
+                    Info { text: m.info; }
+                    if m.liste: HorizontalLayout {
+                        alignment: start;
+                        Verweis { text: "Alle Änderungen ansehen"; tipp: "Öffnet eine Textdatei, in der jede Änderung mit „von“ und „nach“ steht."; geklickt => { App.oeffne-mod-liste(m.nr); } }
+                    }
+                    if m.verlauf: Info { text: "Ändert den Spielverlauf. Was diese Mod ändert, bleibt in deinen Spielständen. Vor dem ersten Start damit legt der Starter eine Sicherung an."; }
+                    if m.konflikte != "": Info { text: "Mögliche Konflikte: " + m.konflikte; }
+                    if m.hat-status: T { text: m.status; height: 22px; font-size: Stil.klein; color: m.warnung ? Stil.warnung : Stil.matt; overflow: elide; }
+                }
+            }
+            if self.ziel > 0 && m.kopf: Rectangle { border-width: 2px; border-color: Stil.akzent; background: Stil.akzent.with-alpha(12%); }
+            if self.ziel > 0 && !m.kopf && App.zieht != m.nr: Rectangle { y: zeile.ziel == 1 ? -1px : parent.height - 1px; height: 2px; background: Stil.akzent; }
+        }
+        if App.mods-zahl == 0: Info { text: "Noch keine Mods. Jede Mod ist ein eigener Ordner im Mods-Ordner."; }
         if App.mods-mit-verlauf: HorizontalLayout {
             height: 26px; alignment: start; spacing: 8px;
             Verlaufszeichen { }
             T { text: "Ändert den Spielverlauf"; font-size: Stil.klein; color: Stil.matt; }
         }
-        if App.mods.length > 1: Info { text: "Überschneiden sich zwei Mods, gewinnt die obere."; }
+        if App.mods-zahl > 1: Info { text: "Zum Sortieren mit der Maus ziehen. Überschneiden sich zwei Mods, gewinnt die obere."; }
+    }
+    if App.zieht >= 0: Rectangle {
+        x: App.zieh-x - root.absolute-position.x + 14px;
+        y: App.zieh-y - root.absolute-position.y - self.height / 2;
+        width: schild.preferred-width + 24px; height: 30px;
+        background: Stil.tafel; border-width: 1px; border-color: Stil.akzent;
+        schild := T { x: 12px; text: App.zieht-name; }
     }
 }
 
@@ -435,6 +540,9 @@ export component GruppeExtras inherits Gruppe {
 
 export component GruppeMods inherits Gruppe {
     titel: "Mods";
+    verweis2: "Neue Sektion";
+    verweis2-tipp: "Legt eine Sektion an, in die du Mods ziehen kannst.";
+    verweis2-geklickt => { App.neue-sektion(); }
     verweis: "Ordner öffnen";
     verweis-tipp: "Öffnet den Mods-Ordner. Jede Mod ist dort ein eigener Ordner.";
     verweis-geklickt => { App.oeffne-mods-ordner(); }

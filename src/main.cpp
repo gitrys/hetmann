@@ -3,6 +3,7 @@
 #include "start.h"
 #include <chrono>
 #include <cmath>
+#include <numeric>
 #include <thread>
 
 using slint::SharedString;
@@ -89,6 +90,7 @@ private:
     Liste<Klang> klaenge_;
     Liste<ExtraZeile> extra_zeilen_;
     Liste<ModZeile> mod_zeilen_;
+    std::vector<ModZeile> gezeigt_;         // was gerade in der Mods-Liste steht
 
     Spiel &spiel() { return kern_.spiele[jetzt_]; }
 
@@ -381,37 +383,72 @@ private:
         const bool aus = !s.custom_gilt() || !s.koennen.mods;
         std::vector<ModZeile> zeilen;
         int an = 0;
-        for (auto &[id, gewaehlt] : s.wahl.mods) {
-            const Mod &m = s.mods.at(id);
-            ModStand stand;
-            std::string status = mod_status(s, id, stand);
-            ModZeile z{};
-            z.name = SharedString(m.name);
-            std::string info = m.beschreibung, von = m.autor.empty() ? "" : "Von " + m.autor;
-            if (!m.version.empty()) von += (von.empty() ? "Version " : ", Version ") + m.version;
-            z.info = SharedString(info + (info.empty() || von.empty() ? "" : "\n") + von);
-            z.konflikte = SharedString(mod_konflikte(s, id));
-            const bool gilt = mod_gilt(s, m);
-            if (!aus && !gilt) status = "Skripte laufen nicht in der Grundversion Original";
-            z.status = SharedString(aus ? "" : status);
-            z.hat_status = m.skript || !z.konflikte.empty() || !m.braucht.empty();
-            z.warnung = !aus && gewaehlt && (!gilt || stand != ModStand::Ruhig);
-            z.verlauf = mod_aendert_verlauf(s, m);
-            z.aus = !gilt || (stand == ModStand::Gesperrt && !gewaehlt);
-            z.an = gewaehlt && gilt;
-            z.offen = offen_.count("m:" + id);
-            if (!z.offen) z.tipp = SharedString(m.beschreibung + (z.verlauf ? "\nÄndert den Spielverlauf." : "") + (aus ? "\nMods gibt es nur bei Custom." : ""));
-            z.liste = !m.liste.empty();
-            z.erste = zeilen.empty();
-            z.letzte = zeilen.size() + 1 == s.wahl.mods.size();
-            an += gilt && gewaehlt && stand != ModStand::Gesperrt;
-            zeilen.push_back(z);
+        const auto je_sektion = mods_je_sektion(s.wahl);
+        int nr = 0;
+        for (size_t t = 0; t < je_sektion.size(); ++t) {
+            const bool eigene = t < s.wahl.sektionen.size(), zu = eigene && s.wahl.sektionen[t].zu;
+            if (!s.wahl.sektionen.empty()) {
+                ModZeile k{};
+                k.kopf = true;
+                k.nr = eigene ? (int)t : -1;
+                k.name = SharedString(eigene ? s.wahl.sektionen[t].name : "Ohne Sektion");
+                const auto &teil = je_sektion[t];
+                k.zahl = SharedString(teil.empty() ? "leer" : std::to_string(std::count_if(teil.begin(), teil.end(), [](auto &m) { return m.second; })) + " von " + std::to_string(teil.size()));
+                k.offen = !zu;
+                k.erste = t == 0;
+                k.letzte = t + 1 >= s.wahl.sektionen.size();
+                zeilen.push_back(k);
+            }
+            for (auto &[id, gewaehlt] : je_sektion[t]) {
+                const Mod &m = s.mods.at(id);
+                ModStand stand;
+                std::string status = mod_status(s, id, stand);
+                ModZeile z{};
+                z.name = SharedString(m.name);
+                std::string info = m.beschreibung, von = m.autor.empty() ? "" : "Von " + m.autor;
+                if (!m.version.empty()) von += (von.empty() ? "Version " : ", Version ") + m.version;
+                z.info = SharedString(info + (info.empty() || von.empty() ? "" : "\n") + von);
+                z.konflikte = SharedString(mod_konflikte(s, id));
+                const bool gilt = mod_gilt(s, m);
+                if (!aus && !gilt) status = "Skripte laufen nicht in der Grundversion Original";
+                z.status = SharedString(aus ? "" : status);
+                z.hat_status = m.skript || !z.konflikte.empty() || !m.braucht.empty();
+                z.warnung = !aus && gewaehlt && (!gilt || stand != ModStand::Ruhig);
+                z.verlauf = mod_aendert_verlauf(s, m);
+                z.aus = !gilt || (stand == ModStand::Gesperrt && !gewaehlt);
+                z.an = gewaehlt && gilt;
+                z.offen = offen_.count("m:" + id);
+                if (!z.offen) z.tipp = SharedString(m.beschreibung + (z.verlauf ? "\nÄndert den Spielverlauf." : "") + (aus ? "\nMods gibt es nur bei Custom." : ""));
+                z.liste = !m.liste.empty();
+                z.nr = nr;
+                z.erste = nr == 0 && t == 0;            // darüber kann noch eine leere Sektion stehen
+                z.letzte = nr + 1 == (int)s.wahl.mods.size() && t + 1 == je_sektion.size();
+                ++nr;
+                an += gilt && gewaehlt && stand != ModStand::Gesperrt;
+                if (!zu) zeilen.push_back(z);
+            }
         }
         mod_zeilen_.setze(zeilen);
         app_.set_hat_mods(!s.custom.empty());
         app_.set_mods_aus(aus);
         app_.set_mods_an(an);
+        app_.set_mods_zahl((int)s.wahl.mods.size());
         app_.set_mods_mit_verlauf(std::any_of(zeilen.begin(), zeilen.end(), [](const ModZeile &z) { return z.verlauf; }));
+        gezeigt_ = zeilen;
+    }
+
+    // Eine Mod woandershin: in welche Sektion (hinter der letzten: ohne Sektion) und dort an welche Stelle
+    void verschiebe_mod(int nr, size_t nach, size_t stelle) {
+        auto alle = mods_je_sektion(spiel().wahl);
+        size_t von = 0, i = nr;
+        while (i >= alle[von].size()) i -= alle[von++].size();
+        const auto m = alle[von][i];
+        alle[von].erase(alle[von].begin() + i);
+        if (von == nach && i < stelle) --stelle;
+        stelle = std::min(stelle, alle[nach].size());
+        alle[nach].insert(alle[nach].begin() + stelle, m);
+        setze_mods(spiel().wahl, alle);
+        geaendert();
     }
 
     // ------------------------------------------------ Eingaben
@@ -505,9 +542,57 @@ private:
         app_.on_klick_mod([this](int i) { spiel().wahl.mods[i].second ^= true; geaendert(); });
         app_.on_klappe_mod([this](int i) { klappe("m:" + spiel().wahl.mods[i].first); });
         app_.on_schiebe_mod([this](int i, int um) {
-            auto &m = spiel().wahl.mods;
-            if (i + um < 0 || i + um >= (int)m.size()) return;
-            std::swap(m[i], m[i + um]);
+            // Am Rand einer Sektion geht es in die nächste
+            const auto alle = mods_je_sektion(spiel().wahl);
+            size_t t = 0;
+            while (i >= (int)alle[t].size()) i -= (int)alle[t++].size();
+            const int nr = (int)std::accumulate(alle.begin(), alle.begin() + t, (size_t)0, [](size_t n, auto &x) { return n + x.size(); }) + i;
+            if (um < 0) { if (i > 0) verschiebe_mod(nr, t, i - 1); else if (t > 0) verschiebe_mod(nr, t - 1, alle[t - 1].size()); }
+            else if (i + 1 < (int)alle[t].size()) verschiebe_mod(nr, t, i + 2);
+            else if (t + 1 < alle.size()) verschiebe_mod(nr, t + 1, 0);
+        });
+        app_.on_lege_mod([this](int nr, int zeile, bool darunter) {
+            if (zeile < 0 || zeile >= (int)gezeigt_.size() || nr < 0 || nr >= (int)spiel().wahl.mods.size()) return;
+            const ModZeile &z = gezeigt_[zeile];
+            const auto alle = mods_je_sektion(spiel().wahl);
+            if (z.kopf) return verschiebe_mod(nr, z.nr < 0 ? alle.size() - 1 : z.nr, 0);
+            size_t t = 0, i = z.nr;
+            while (i >= alle[t].size()) i -= alle[t++].size();
+            verschiebe_mod(nr, t, i + darunter);
+        });
+        app_.on_neue_sektion([this] {
+            auto &x = spiel().wahl.sektionen;
+            x.insert(x.begin(), {"Neue Sektion"});
+            geaendert();
+            app_.set_benennt(0);
+        });
+        app_.on_klappe_sektion([this](int i) { spiel().wahl.sektionen[i].zu ^= true; geaendert(); });
+        app_.on_schiebe_sektion([this](int i, int um) {
+            auto &x = spiel().wahl.sektionen;
+            if (i + um < 0 || i + um >= (int)x.size()) return;
+            auto alle = mods_je_sektion(spiel().wahl);
+            std::swap(x[i], x[i + um]);
+            std::swap(alle[i], alle[i + um]);
+            setze_mods(spiel().wahl, alle);
+            geaendert();
+        });
+        app_.on_benenne_sektion([this](int i, SharedString name) {
+            app_.set_benennt(-1);
+            std::string n(name);
+            n.erase(0, n.find_first_not_of(" \t"));
+            n.erase(n.find_last_not_of(" \t") + 1);
+            auto &x = spiel().wahl.sektionen;
+            if (n.empty() || i < 0 || i >= (int)x.size()) return;
+            x[i].name = n;
+            geaendert();
+        });
+        app_.on_loesche_sektion([this](int i) {
+            auto alle = mods_je_sektion(spiel().wahl);
+            alle.back().insert(alle.back().begin(), alle[i].begin(), alle[i].end());
+            alle.erase(alle.begin() + i);
+            auto &x = spiel().wahl.sektionen;
+            x.erase(x.begin() + i);
+            setze_mods(spiel().wahl, alle);
             geaendert();
         });
         app_.on_oeffne_mod_liste([this](int i) {

@@ -56,6 +56,15 @@ struct Koennen {
     std::string fassung;                // worauf sie beruht, "1.5t"
 };
 
+using Modliste = std::vector<std::pair<std::string, bool>>;     // id, an
+
+// Überschrift in der Mods-Liste. Die Sektionen stehen oben und nehmen der Reihe nach je "anzahl" Mods, der Rest hat keine.
+struct Sektion {
+    std::string name;
+    bool zu = false;
+    size_t anzahl = 0;
+};
+
 // Was der Spieler je Spiel gewählt hat
 struct Wahl_ {
     Stufe stufe = Alles;
@@ -66,7 +75,8 @@ struct Wahl_ {
     std::string cue;
     bool intro = true, probenlog = false;
     std::map<std::string, std::string> extras;              // nur Abweichungen vom Standard
-    std::vector<std::pair<std::string, bool>> mods;         // die obere gewinnt
+    Modliste mods;                                          // die obere gewinnt, über alle Sektionen hinweg
+    std::vector<Sektion> sektionen;
     std::string spielordner, programmordner, customordner;  // von Hand gewählt, sonst leer
     std::set<std::string> gesichert;                        // Mods, vor deren erstem Start die Spielstände gesichert wurden
 };
@@ -162,6 +172,8 @@ bool mod_aendert_verlauf(const Spiel &s, const Mod &m);
 bool mod_an(const Spiel &s, const std::string &id);
 bool mod_erlaubt(const Spiel &s, const std::string &id, std::string &grund);
 std::vector<std::string> mods_reihenfolge(const Spiel &s);  // unterste zuerst, im Spiel gewinnt die spätere
+std::vector<Modliste> mods_je_sektion(const Wahl_ &w);      // zuletzt die ohne Sektion
+void setze_mods(Wahl_ &w, const std::vector<Modliste> &je_sektion);
 std::string mod_konflikte(const Spiel &s, const std::string &id);
 enum class ModStand { Ruhig, Ueberstimmt, Gesperrt };
 std::string mod_status(const Spiel &s, const std::string &id, ModStand &stand);

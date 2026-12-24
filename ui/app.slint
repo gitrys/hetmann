@@ -4,7 +4,8 @@ export struct Wahl { text: string, kurz: string, an: bool, aus: bool, grau: bool
 export struct Weg { name: string, wert: string, knopf: string, aus: bool }
 export struct Klang { name: string, kurz: string, an: bool, aus: bool, bereit: bool, fehlt: string, hat-wege: bool, offen: bool, hinweis: string, wege: [Weg], tipp: string, link: string }
 export struct ExtraZeile { name: string, info: string, haken: bool, auswahl: bool, pfad: bool, an: bool, aus: bool, offen: bool, werte: [Wahl], wert: string, knopf: string, hat-datei: bool, datei-fehlt: bool, datei: Weg, hinweis: string, tipp: string }
-export struct ModZeile { name: string, info: string, konflikte: string, status: string, hat-status: bool, warnung: bool, verlauf: bool, an: bool, aus: bool, offen: bool, erste: bool, letzte: bool, liste: bool, tipp: string }
+// kopf: Überschrift einer Sektion. nr: welche Sektion oder welche Mod, -1 = „Ohne Sektion“
+export struct ModZeile { kopf: bool, nr: int, zahl: string, name: string, info: string, konflikte: string, status: string, hat-status: bool, warnung: bool, verlauf: bool, an: bool, aus: bool, offen: bool, erste: bool, letzte: bool, liste: bool, tipp: string }
 export struct SpielZeile { name: string, kurz: string, roemisch: string, zeile: string, bereit: bool, ordner: string }
 
 export enum Seite { keine, musik, extras, mods }
@@ -42,6 +43,7 @@ export global App {
     in property <bool> mods-aus;
     in property <[ModZeile]> mods;
     in property <int> mods-an;
+    in property <int> mods-zahl;
     in property <bool> mods-mit-verlauf;
 
     // Starten
@@ -60,6 +62,16 @@ export global App {
     in-out property <bool> rad;
     in-out property <Seite> seite;
     in-out property <int> zeile: -1;
+    in-out property <int> benennt: -1;          // Sektion, deren Name gerade geändert wird
+    in-out property <int> fokus-weg;            // hochzählen beendet eine Eingabe
+
+    // Eine Mod mit der Maus ziehen
+    in-out property <int> zieht: -1;            // nr der Mod
+    in-out property <string> zieht-name;
+    in-out property <length> zieh-x;            // Zeiger im Fenster
+    in-out property <length> zieh-y;
+    in-out property <int> ziel: -1;             // Zeile, auf der sie landen würde
+    in-out property <bool> ziel-unten;          // darunter statt darüber
 
     callback waehle-design(int);
     callback waehle-beim-oeffnen(int);
@@ -88,6 +100,12 @@ export global App {
     callback klappe-mod(int);
     callback oeffne-mod-liste(int);
     callback schiebe-mod(int, int);
+    callback lege-mod(int, int, bool);          // Mod, Zeile, darunter
+    callback neue-sektion();
+    callback klappe-sektion(int);
+    callback schiebe-sektion(int, int);
+    callback benenne-sektion(int, string);
+    callback loesche-sektion(int);
     callback oeffne-mods-ordner();
     callback waehle-art(int);
     callback spielen();

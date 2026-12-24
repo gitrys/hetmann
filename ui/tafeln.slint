@@ -93,7 +93,7 @@ export component Tafeln {
                 HorizontalLayout {
                     height: 48px; alignment: start; spacing: 14px;
                     Verweis { text: "Alle Einstellungen"; groesse: Stil.text; geklickt => { App.alles = true; } }
-                    if App.hat-klang: T { color: Stil.matt; text: App.extras-an + (App.extras-an == 1 ? " Extra" : " Extras") + (App.mods.length > 0 ? " und " + App.mods-an + (App.mods-an == 1 ? " Mod" : " Mods") : "") + " an"; }
+                    if App.hat-klang: T { color: Stil.matt; text: App.extras-an + (App.extras-an == 1 ? " Extra" : " Extras") + (App.mods-zahl > 0 ? " und " + App.mods-an + (App.mods-an == 1 ? " Mod" : " Mods") : "") + " an"; }
                 }
                 HorizontalLayout { padding-top: 12px; spacing: 12px; Startarten { feld: 78px; horizontal-stretch: 0; } Spielknopf { horizontal-stretch: 1; } }
                 Rectangle { height: 10px; }

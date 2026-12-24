@@ -39,6 +39,7 @@ Mod, die den Spielverlauf ändert, sichert Hetmann sie nach
 Spielstand_Sicherungen.
 
 Eigene Mods kommen nach custom\mods, die Anleitung steht dort in LIESMICH.txt.
+Mods lassen sich mit der Maus sortieren und über "Neue Sektion" gruppieren.
 
 Was eine Einstellung macht, steht da, wenn die Maus kurz darauf stehen bleibt.
 Die drei Designs stecken oben rechts unter "Starter", dort lässt sich auch
