@@ -221,7 +221,9 @@ private:
             arten[i].kurz = "";                 // steht klein darunter
             arten[i].tipp = SharedString(art_text(s, (Startart)i));
         }
-        if (!s.hat_custom()) arten[Custom].kurz = "nur Teil 1";
+        arten[Nativ].kurz = arten[DOSBox].kurz = SharedString(s.fassung);
+        arten[Custom].kurz = SharedString(s.hat_custom() ? s.koennen.fassung : "nur Teil 1");
+        arten[Browser].kurz = "online";
         arten[Remaster].kurz = "geplant";
         arten_.setze(arten);
         app_.set_art_hinweis(arten[w.art].tipp);
@@ -230,12 +232,13 @@ private:
     }
 
     static std::string art_text(const Spiel &s, Startart art) {
+        const std::string nr = s.fassung.empty() ? "" : " " + s.fassung;
         switch (art) {
-        case Nativ: return s.hat_custom() ? "Startet das Spiel von MiauKuh, unverändert. Extras und Mods gibt es bei Custom." : "Startet das Spiel von MiauKuh direkt auf deinem Rechner.";
+        case Nativ: return "Startet die Fassung" + nr + " von MiauKuh, unverändert." + (s.hat_custom() ? " Extras und Mods gibt es bei Custom." : "");
         case Custom: return !s.hat_custom() ? "Gibt es bisher nur für die Schicksalsklinge." : s.custom.empty() ? "Die Custom-Fassung wurde nicht gefunden. „Spielen“ fragt nach dem Ordner."
-            : "Startet Custom mit Extras und Mods. Alle Einstellungen gelten.";
-        case DOSBox: return s.hat_klang() ? "Startet die DOS-Fassung. Klang, Skalierung, Mods und die meisten Extras gelten hier nicht." : "Startet die DOS-Fassung. Die Skalierung gilt hier nicht.";
-        case Browser: return "Öffnet die Browser-Fassung. Vom Starter gelten hier nur Version und Intro.";
+            : "Startet Custom mit Extras und Mods." + (s.koennen.fassung.empty() ? "" : " Beruht auf der Fassung " + s.koennen.fassung + " von MiauKuh.");
+        case DOSBox: return s.hat_klang() ? "Startet die DOS-Fassung" + nr + ". Klang, Skalierung, Mods und die meisten Extras gelten hier nicht." : "Startet die DOS-Fassung" + nr + ". Die Skalierung gilt hier nicht.";
+        case Browser: return "Öffnet die Browser-Fassung auf der Seite von MiauKuh. Vom Starter gelten hier nur Version und Intro.";
         default: return "Dasselbe Spiel mit neuer Grafik. Diese Fassung gibt es noch nicht.";
         }
     }

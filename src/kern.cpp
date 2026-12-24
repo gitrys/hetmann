@@ -501,6 +501,8 @@ static const Koennen &lies_exe(const fs::path &p) {
         if (j.is_object()) {
             k.kennung = k.eigene = true;
             k.mods = (int)zahl(j, "mods");
+            k.fassung = wort(j, "fanpatch");
+            if (k.fassung.empty()) k.fassung = wort(j, "basis");
             k.lua = (int)zahl(j, "lua");
             for (auto &w : liste(j, "klang")) k.klang.insert(w);
             for (auto &w : liste(j, "extras")) k.extras.insert(w);
@@ -534,6 +536,24 @@ fs::path Spiel::exe_datei() const {
     return {};
 }
 
+// MiauKuhs EXEs nennen ihre Fassung nicht, aber die spiele.json seines Starters: "Fanpatch v1.5t"
+static std::string lies_fassung(const Spiel &s, const fs::path &hier) {
+    std::vector<fs::path> orte;
+    fs::path p = s.programm;
+    for (int i = 0; i < 3 && !p.empty(); ++i, p = p.parent_path()) orte.push_back(p);
+    orte.push_back(hier);
+    for (auto &o : orte) for (auto name : {"_starter/spiele.json", "spiele.json", "Starter/spiele.json"}) {
+        json j = lies_json(o / name);
+        if (!j.is_object() || !j.contains("spiele") || !j["spiele"].is_array()) continue;
+        for (auto &e : j["spiele"]) if (e.is_object() && wort(e, "id") == s.id) {
+            static const std::regex nummer(R"(\d+(\.\d+)+[a-z]?)");
+            const std::string v = wort(e, "version");
+            if (std::smatch m; std::regex_search(v, m, nummer)) return m.str();
+        }
+    }
+    return "";
+}
+
 void Kern::suchen(Spiel &s) {
     std::vector<fs::path> orte;
     if (!s.wahl.programmordner.empty()) orte.push_back(voll(s.wahl.programmordner));
@@ -541,6 +561,8 @@ void Kern::suchen(Spiel &s) {
     s.programm.clear();
     // Erst alles übergehen, was unsere Schalter enthält. Falls MiauKuh sie einmal übernimmt, zählt beim zweiten Mal nur noch die Kennung.
     for (bool streng : {true, false}) for (auto &o : orte) if (s.programm.empty()) s.programm = programm_in(s, o, false, streng);
+
+    s.fassung = lies_fassung(s, voll("."));
 
     orte.clear();
     for (auto &o : {s.wahl.customordner, s.wahl.programmordner}) if (!o.empty()) orte.push_back(voll(o));

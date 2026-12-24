@@ -53,6 +53,7 @@ struct Koennen {
     bool eigene = false;                // von uns, auch eine ältere ohne Kennung
     int mods = 0, lua = 0;              // Version der Schnittstelle, 0 = kann sie nicht
     std::set<std::string> klang, extras;
+    std::string fassung;                // worauf sie beruht, "1.5t"
 };
 
 // Was der Spieler je Spiel gewählt hat
@@ -88,6 +89,7 @@ struct Spiel {
     fs::path programm, custom, daten;       // MiauKuhs EXEs, unsere EXEs, Spieldateien. Leer = nicht gefunden
     Koennen koennen;                        // der Custom-EXE zur gewählten Stufe
     bool falsche_fassung = false;
+    std::string fassung;                    // von MiauKuhs Paket, "1.5t", leer = unbekannt
     std::vector<Extra> extras;              // die aus extras.json, danach die festen
     std::map<std::string, Mod> mods;
 
