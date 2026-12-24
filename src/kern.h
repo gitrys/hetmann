@@ -42,6 +42,7 @@ struct Mod {
     std::set<std::string> dateien;      // "COMPASS"
     std::set<std::string> einzeln;      // "TEXT.LTX Nr. 5", "DSA_EXTRA_..."
     bool skript = false;                // hat eine skript.lua
+    fs::path liste;                     // aenderungen.txt zum Nachlesen, sonst leer
     std::set<std::string> regeln;       // die das Skript ändert, "Abenteuerpunkte"
 };
 

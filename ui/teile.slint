@@ -376,6 +376,10 @@ export component ModsListe {
             if m.offen: VerticalLayout {
                 padding-left: Stil.einzug; padding-bottom: 10px; spacing: 4px;
                 Info { text: m.info; }
+                if m.liste: HorizontalLayout {
+                    alignment: start;
+                    Verweis { text: "Alle Änderungen ansehen"; tipp: "Öffnet eine Textdatei, in der jede Änderung mit „von“ und „nach“ steht."; geklickt => { App.oeffne-mod-liste(i); } }
+                }
                 if m.verlauf: Info { text: "Ändert den Spielverlauf. Was diese Mod ändert, bleibt in deinen Spielständen. Vor dem ersten Start damit legt der Starter eine Sicherung an."; }
                 if m.konflikte != "": Info { text: "Mögliche Konflikte: " + m.konflikte; }
                 if m.hat-status: T { text: m.status; height: 22px; font-size: Stil.klein; color: m.warnung ? Stil.warnung : Stil.matt; overflow: elide; }

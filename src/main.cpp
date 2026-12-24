@@ -397,6 +397,7 @@ private:
             z.an = gewaehlt && gilt;
             z.offen = offen_.count("m:" + id);
             if (!z.offen) z.tipp = SharedString(m.beschreibung + (z.verlauf ? "\nÄndert den Spielverlauf." : "") + (aus ? "\nMods gibt es nur bei Custom." : ""));
+            z.liste = !m.liste.empty();
             z.erste = zeilen.empty();
             z.letzte = zeilen.size() + 1 == s.wahl.mods.size();
             an += gilt && gewaehlt && stand != ModStand::Gesperrt;
@@ -504,6 +505,11 @@ private:
             if (i + um < 0 || i + um >= (int)m.size()) return;
             std::swap(m[i], m[i + um]);
             geaendert();
+        });
+        app_.on_oeffne_mod_liste([this](int i) {
+            const Spiel &s = spiel();
+            const std::string p = text(s.mods.at(s.wahl.mods[i].first).liste);
+            if (!system_::oeffnen(p)) melde("Die Liste ließ sich nicht öffnen", p);
         });
         app_.on_oeffne_mods_ordner([this] {
             std::error_code ec;

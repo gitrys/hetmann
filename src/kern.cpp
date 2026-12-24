@@ -321,6 +321,7 @@ static bool lies_mod(const fs::path &ordner, Mod &m) {
         }
     if (m.name.empty()) return false;
     if (fs::path lua = ordner / "skript.lua"; ist_datei(lua)) { m.skript = true; m.regeln = lua_regeln(lies(lua)); }
+    if (fs::path t = ordner / "aenderungen.txt"; ist_datei(t)) m.liste = t;
     for (auto &p : inhalt(ordner / "dateien")) if (ist_datei(p)) m.dateien.insert(gross(text(p.filename())));
     for (auto &p : inhalt(ordner / "texte")) {
         std::string name = gross(text(p.filename()));
