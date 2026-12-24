@@ -66,6 +66,12 @@ struct Sektion {
     size_t anzahl = 0;
 };
 
+// Merkt sich, welche Mods an sind. Reihenfolge, Sektionen und Extras gelten für alle Profile.
+struct Profil {
+    std::string name;
+    std::set<std::string> an;           // auch Mods, die gerade fehlen
+};
+
 // Was der Spieler je Spiel gewählt hat
 struct Wahl_ {
     Stufe stufe = Alles;
@@ -78,6 +84,8 @@ struct Wahl_ {
     std::map<std::string, std::string> extras;              // nur Abweichungen vom Standard
     Modliste mods;                                          // die obere gewinnt, über alle Sektionen hinweg
     std::vector<Sektion> sektionen;
+    std::vector<Profil> profile;                            // immer mindestens eins
+    size_t profil = 0;                                      // das gewählte, "an" in mods folgt ihm
     std::string spielordner, programmordner, customordner;  // von Hand gewählt, sonst leer
     std::set<std::string> gesichert;                        // Mods, vor deren erstem Start die Spielstände gesichert wurden
 };
@@ -176,6 +184,12 @@ bool mod_erlaubt(const Spiel &s, const std::string &id, std::string &grund);
 std::vector<std::string> mods_reihenfolge(const Spiel &s);  // unterste zuerst, im Spiel gewinnt die spätere
 std::vector<Modliste> mods_je_sektion(const Wahl_ &w);      // zuletzt die ohne Sektion
 void setze_mods(Wahl_ &w, const std::vector<Modliste> &je_sektion);
+bool mod_id_ok(const std::string &id);
+bool lies_mod(const fs::path &ordner, Mod &m);              // false = keine lesbare mod.json
+void schalte_mod(Wahl_ &w, const std::string &id, bool an); // im gewählten Profil
+void nimm_profil(Wahl_ &w, size_t i);
+void neues_profil(Wahl_ &w);                                // Kopie des gewählten, ist danach gewählt
+void loesche_profil(Wahl_ &w, size_t i);                    // das letzte bleibt
 std::string mod_konflikte(const Spiel &s, const std::string &id);
 enum class ModStand { Ruhig, Ueberstimmt, Gesperrt };
 std::string mod_status(const Spiel &s, const std::string &id, ModStand &stand);

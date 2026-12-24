@@ -5,7 +5,9 @@ export struct Weg { name: string, wert: string, knopf: string, aus: bool }
 export struct Klang { name: string, kurz: string, an: bool, aus: bool, bereit: bool, fehlt: string, hat-wege: bool, offen: bool, hinweis: string, wege: [Weg], tipp: string, link: string }
 export struct ExtraZeile { name: string, info: string, haken: bool, auswahl: bool, pfad: bool, an: bool, aus: bool, offen: bool, werte: [Wahl], wert: string, knopf: string, hat-datei: bool, datei-fehlt: bool, datei: Weg, hinweis: string, tipp: string }
 // kopf: Überschrift einer Sektion. nr: welche Sektion oder welche Mod, -1 = „Ohne Sektion“. sektion: in der wievielten sie steht
-export struct ModZeile { kopf: bool, nr: int, sektion: int, zahl: string, name: string, info: string, konflikte: string, status: string, hat-status: bool, warnung: bool, verlauf: bool, an: bool, aus: bool, offen: bool, liste: bool, tipp: string }
+export struct ModZeile { kopf: bool, nr: int, sektion: int, zahl: string, name: string, info: string, konflikte: string, status: string, hat-status: bool, warnung: bool, verlauf: bool, an: bool, aus: bool, offen: bool, liste: bool, neu: bool, tipp: string }
+export struct ProfilZeile { name: string, zahl: string, an: bool }
+export struct DatenZeile { name: string, wert: string }
 export struct SpielZeile { name: string, kurz: string, roemisch: string, zeile: string, bereit: bool, ordner: string }
 
 export enum Seite { keine, musik, extras, mods }
@@ -46,12 +48,32 @@ export global App {
     in property <int> mods-zahl;
     in property <int> sektionen;
     in property <bool> mods-mit-verlauf;
+    in property <[ProfilZeile]> profile;
+    in property <string> profil-name;
+    in property <string> profil-zahl;
+
+    // Zip mit einer oder mehreren Mods, vor dem Installieren
+    in-out property <bool> paket-offen;
+    in property <string> paket-datei;
+    in property <string> paket-titel;
+    in property <string> paket-text;
+    in property <[DatenZeile]> paket-daten;
+    in property <string> paket-knopf;           // leer: es gibt nichts zu installieren
+    in property <bool> paket-neu;               // dann fragt er nach Sektion und Haken
+    in property <[string]> paket-sektionen;
+    in-out property <int> paket-sektion;
+    in-out property <bool> paket-ein: true;
+    in property <bool> zip-darueber;            // jemand zieht eines auf das Fenster
 
     // Starten
     in property <[Wahl]> arten;
     in property <string> art-hinweis;
     in property <bool> spielen-aus;
     in property <string> spielen-text: "Spielen";
+
+    // Steht statt des Hinweises unter „Spielen“, bis man das Nächste ändert
+    in property <string> nachricht;
+    in property <string> nachricht-knopf;
 
     // Meldung über allem
     in-out property <string> meldung-titel;
@@ -65,6 +87,17 @@ export global App {
     in-out property <int> zeile: -1;
     in-out property <int> benennt: -1;          // Sektion, deren Name gerade geändert wird
     in-out property <int> fokus-weg;            // hochzählen beendet eine Eingabe
+    in-out property <bool> profil-menue;
+    in-out property <length> menue-x;           // unter der Profilzeile
+    in-out property <length> menue-y;
+    in-out property <length> menue-breite;
+    in-out property <int> benennt-profil: -1;
+    in-out property <string> benennt-text;
+    in property <int> hin;                      // hochzählen rollt zur neuen Mod
+    in-out property <int> hin-da;               // sie hat gemeldet, wo sie steht
+    in-out property <length> hin-x;
+    in-out property <length> hin-y;
+    in-out property <length> hin-hoehe;
 
     // Eine Mod oder Sektion mit der Maus ziehen
     in-out property <int> zieht: -1;            // nr der Mod
@@ -113,6 +146,15 @@ export global App {
     callback benenne-sektion(int, string);
     callback loesche-sektion(int);
     callback oeffne-mods-ordner();
+    callback entferne-mod(int);
+    callback waehle-profil(int);
+    callback neues-profil();
+    callback benenne-profil(int, string);
+    callback loesche-profil(int);
+    callback waehle-zip();
+    callback paket-ok();
+    callback paket-zu();
+    callback nachricht-aktion();
     callback waehle-art(int);
     callback spielen();
     callback meldung-aktion();
@@ -122,6 +164,15 @@ export global App {
         root.seite = Seite.keine;
         root.zeile = -1;
         root.waehle-spiel(i);
+    }
+    public function profil-benannt() {
+        if (root.benennt-profil >= 0) { root.benenne-profil(root.benennt-profil, root.benennt-text); }
+        root.benennt-profil = -1;
+        root.fokus-weg += 1;
+    }
+    public function profil-menue-zu() {
+        root.profil-benannt();
+        root.profil-menue = false;
     }
     public pure function musik-name() -> string {
         return root.klaenge[0].an ? root.klaenge[0].name : root.klaenge[1].an ? root.klaenge[1].name : root.klaenge[2].an ? root.klaenge[2].name

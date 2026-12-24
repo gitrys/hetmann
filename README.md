@@ -31,7 +31,9 @@ DOSBox und Browser sind noch nicht getestet, „Remaster“ ist nur ein Platzhal
 - Startart Custom für Teil 1: eine eigene Fassung des Ports mit Extras, Mods, SoundFont und MT-32. Nativ startet immer die unveränderten Programme von MiauKuh
 - Extras aus der `extras.json`, die neben der Custom-Fassung liegt. Neue Extras brauchen keinen neuen Starter. Braucht ein Extra eine eigene Datei, sagt es das selbst und lässt sie auswählen
 - Mods aus dem Ordner `mods` mit Reihenfolge und Hinweis auf Konflikte. Die obere Mod gewinnt. Sortieren geht mit der Maus, auch in eigene Sektionen.
-  Mods, die den Spielverlauf ändern, sind gekennzeichnet, und vor dem ersten Start damit sichert er die Spielstände nach `Spielstand_Sicherungen`
+  Eine Mod installiert man aus ihrem Zip, über „Installieren …“ oder indem man das Zip auf das Fenster zieht. Entfernte Mods landen im Papierkorb
+- Mod-Profile merken sich, welche Mods an sind, zum Beispiel eins für jeden Durchgang
+- Mods, die den Spielverlauf ändern, sind gekennzeichnet, und vor dem ersten Start damit sichert er die Spielstände nach `Spielstand_Sicherungen`
 - Die Oberfläche wächst mit dem Fenster oder hat eine feste Größe (Zahnrad oder Strg mit Plus, Minus und 0)
 
 ## Custom: Extras und Mods für Teil 1
@@ -95,6 +97,7 @@ Das Zip zum Weitergeben macht `cmake/paket.sh <Hetmann.exe> <Custom-Ordner> <Aus
 | --- | --- |
 | `daten/spiele.json` | Was der Starter über die drei Spiele weiß: Dateinamen, Ordner, Prüfsummen |
 | `src/kern.*` | Spiele finden, Einstellungen, Extras, Mods, Klang. Kennt die Oberfläche nicht |
+| `src/modzip.*` | Mods aus einem Zip prüfen, installieren und entfernen |
 | `src/start.*` | Spiel nativ, in DOSBox oder im Browser starten |
 | `src/system*` | Alles, was unter Windows und Linux anders geht |
 | `src/main.cpp` | Verbindet Kern und Oberfläche |

@@ -106,6 +106,17 @@ std::optional<fs::path> datei_waehlen(const std::string &titel, const std::strin
     return frage({"zenity", "--file-selection", "--title=" + titel, "--file-filter=" + filter, "--filename=" + text(beginn) + "/"});
 }
 
+// Einen Papierkorb wie unter Windows gibt es nicht überall, deshalb nur zur Seite: .entfernt neben der Datei
+bool in_papierkorb(const fs::path &p) {
+    std::error_code ec;
+    const fs::path ziel = p.parent_path() / ".entfernt" / p.filename();
+    fs::create_directories(ziel.parent_path(), ec);
+    fs::remove_all(ziel, ec);
+    fs::rename(p, ziel, ec);
+    return !ec;
+}
+void nimm_dateien(void *, const std::string &, std::function<void(bool)>, std::function<void(std::vector<fs::path>)>) {}
+
 std::vector<fs::path> gog_ordner() { return {pfad(umgebung("HOME")) / "GOG Games"}; }
 bool ist_programmordner(const fs::path &) { return false; }
 std::string dos_pfad(const fs::path &p) { return text(p); }

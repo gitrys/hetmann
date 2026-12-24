@@ -1,4 +1,4 @@
-Hetmann 0.2.4, Testfassung
+Hetmann 0.2.5, Testfassung
 ==========================
 
 Ein zusätzlicher Starter für die Nordlandtrilogie. Er startet die nativen Ports
@@ -38,8 +38,16 @@ Nativ und Custom benutzen dieselben Spielstände. Vor dem ersten Start mit einer
 Mod, die den Spielverlauf ändert, sichert Hetmann sie nach
 Spielstand_Sicherungen.
 
-Eigene Mods kommen nach custom\mods, die Anleitung steht dort in LIESMICH.txt.
+Eine Mod aus dem Netz bleibt im Zip: Das Zip auf das Fenster von Hetmann ziehen
+oder bei "Mods" auf "Installieren ..." klicken. Hetmann zeigt erst, was drin
+ist, und installiert dann. Zum Entfernen die Mod aufklappen, sie landet im
+Papierkorb. Beides lässt sich gleich danach rückgängig machen.
+Selbst gebaute Mods kommen nach custom\mods, die Anleitung steht dort in
+LIESMICH.txt.
+
 Mods lassen sich mit der Maus sortieren und über "Neue Sektion" gruppieren.
+Ein Profil merkt sich, welche Mods an sind. Haken gelten sofort für das
+gewählte Profil. Reihenfolge, Extras und Spielstände sind für alle gleich.
 
 Was eine Einstellung macht, steht da, wenn die Maus kurz darauf stehen bleibt.
 Die drei Designs stecken oben rechts unter "Starter", dort lässt sich auch

@@ -1,6 +1,7 @@
 // Alles, was je nach Betriebssystem anders geht. Der Rest des Starters kennt nur diese Datei.
 #pragma once
 #include <filesystem>
+#include <functional>
 #include <map>
 #include <memory>
 #include <optional>
@@ -41,6 +42,10 @@ bool oeffnen(const std::string &adresse_oder_ordner);
 
 std::optional<fs::path> ordner_waehlen(const std::string &titel, const fs::path &beginn);
 std::optional<fs::path> datei_waehlen(const std::string &titel, const std::string &art, const std::vector<std::string> &endungen, const fs::path &beginn);
+
+bool in_papierkorb(const fs::path &p);      // false = ging nicht oder abgelehnt, dann ist noch alles da
+// Dateien, die jemand auf das Fenster zieht: ob sie gerade darüber sind, und losgelassen welche. Nur Windows.
+void nimm_dateien(void *fenster, const std::string &endung, std::function<void(bool)> ueber, std::function<void(std::vector<fs::path>)> da);
 
 std::vector<fs::path> gog_ordner(); // Spiele, die GOG installiert hat
 bool ist_programmordner(const fs::path &p);     // "Program Files"

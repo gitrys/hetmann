@@ -286,7 +286,7 @@ std::string klang(const Spiel &s) {
 
 fs::path mods_ordner(const Spiel &s) { return s.custom.empty() ? fs::path() : s.custom / "mods"; }
 
-static bool mod_id_ok(const std::string &id) {
+bool mod_id_ok(const std::string &id) {
     if (id.empty() || id.size() > 40) return false;
     return std::all_of(id.begin(), id.end(), [](unsigned char c) { return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '-'; });
 }
@@ -307,7 +307,7 @@ static std::set<std::string> lua_regeln(const std::string &skript) {
     return r;
 }
 
-static bool lies_mod(const fs::path &ordner, Mod &m) {
+bool lies_mod(const fs::path &ordner, Mod &m) {
     json j = lies_json(ordner / "mod.json");
     if (!j.is_object()) return false;
     m.name = wort(j, "name"); m.version = wort(j, "version"); m.autor = wort(j, "autor"); m.beschreibung = wort(j, "beschreibung");
@@ -359,6 +359,32 @@ void setze_mods(Wahl_ &w, const std::vector<Modliste> &je_sektion) {
     }
 }
 
+void nimm_profil(Wahl_ &w, size_t i) {
+    w.profil = std::min(i, w.profile.size() - 1);
+    for (auto &m : w.mods) m.second = w.profile[w.profil].an.count(m.first);
+}
+
+void schalte_mod(Wahl_ &w, const std::string &id, bool an) {
+    auto &p = w.profile[w.profil].an;
+    if (an) p.insert(id); else p.erase(id);
+    nimm_profil(w, w.profil);
+}
+
+void neues_profil(Wahl_ &w) {
+    Profil p = w.profile[w.profil];
+    auto vergeben = [&] { return std::any_of(w.profile.begin(), w.profile.end(), [&](auto &x) { return x.name == p.name; }); };
+    p.name = "Neues Profil";
+    for (int i = 2; vergeben(); ++i) p.name = "Neues Profil " + std::to_string(i);
+    w.profile.push_back(p);
+    nimm_profil(w, w.profile.size() - 1);
+}
+
+void loesche_profil(Wahl_ &w, size_t i) {
+    if (w.profile.size() < 2 || i >= w.profile.size()) return;
+    w.profile.erase(w.profile.begin() + i);
+    nimm_profil(w, w.profil > i ? w.profil - 1 : w.profil == i ? 0 : w.profil);
+}
+
 // Reihenfolge, Sektionen und Haken bleiben, neue Mods kommen ausgeschaltet ans Ende
 static void lies_mods(Spiel &s) {
     s.mods.clear();
@@ -376,6 +402,7 @@ static void lies_mods(Spiel &s) {
     }
     for (auto &[id, m] : s.mods) if (schon.insert(id).second) alle.back().push_back({id, false});
     setze_mods(s.wahl, alle);
+    nimm_profil(s.wahl, s.wahl.profil);
 }
 
 bool mod_gilt(const Spiel &s, const Mod &m) {
@@ -768,9 +795,22 @@ void Kern::laden() {
                 for (auto &e : *m) if (e.is_object() && mod_id_ok(wort(e, "id"))) s.wahl.mods.push_back({wort(e, "id"), haken(e, "an")});
             if (auto x = w.find("sektionen"); x != w.end() && x->is_array())
                 for (auto &e : *x) if (e.is_object()) s.wahl.sektionen.push_back({wort(e, "name", "Sektion"), haken(e, "zu"), (size_t)std::max(0L, zahl(e, "anzahl"))});
+            if (auto x = w.find("profile"); x != w.end() && x->is_array())
+                for (auto &e : *x) if (e.is_object()) {
+                    auto an = liste(e, "an");
+                    s.wahl.profile.push_back({wort(e, "name", "Profil"), {an.begin(), an.end()}});
+                }
+            s.wahl.profil = (size_t)std::max(0L, zahl(w, "profil"));
         }
     }
-    for (Spiel &s : spiele) suchen(s);
+    for (Spiel &s : spiele) {
+        // Bis 0.2.4 gab es keine Profile, dann werden die Haken von damals zum ersten
+        if (Wahl_ &w = s.wahl; w.profile.empty()) {
+            w.profile.push_back({"Standard", {}});
+            for (auto &[id, an] : w.mods) if (an) w.profile[0].an.insert(id);
+        }
+        suchen(s);
+    }
 }
 
 void Kern::speichern() {
@@ -795,6 +835,9 @@ void Kern::speichern() {
         for (auto &[id, an] : s.wahl.mods) w["mods"].push_back({{"id", id}, {"an", an}});
         w["sektionen"] = json::array();
         for (auto &x : s.wahl.sektionen) w["sektionen"].push_back({{"name", x.name}, {"zu", x.zu}, {"anzahl", x.anzahl}});
+        w["profile"] = json::array();
+        for (auto &p : s.wahl.profile) w["profile"].push_back({{"name", p.name}, {"an", p.an}});
+        w["profil"] = s.wahl.profil;
         j["spiele"][s.id] = w;
     }
     std::error_code ec;

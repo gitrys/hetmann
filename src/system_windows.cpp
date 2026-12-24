@@ -5,6 +5,8 @@
 #include <shellapi.h>
 #include <shlobj.h>
 #include <shobjidl.h>
+#include <algorithm>
+#include <atomic>
 
 namespace {
 
@@ -108,6 +110,60 @@ std::optional<fs::path> dialog(const std::string &titel, const fs::path &beginn,
     return ergebnis;
 }
 
+// Slint meldet nur Texte und Bilder, die auf das Fenster gezogen werden. Dateien nimmt deshalb dieses Ziel an.
+class Ablage : public IDropTarget {
+public:
+    Ablage(const std::string &endung, std::function<void(bool)> ueber, std::function<void(std::vector<fs::path>)> da)
+        : endung(L"." + breit(endung)), ueber(ueber), da(da) {}
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID id, void **r) override {
+        const bool ja = id == IID_IUnknown || id == IID_IDropTarget;
+        *r = ja ? this : nullptr;
+        if (ja) AddRef();
+        return ja ? S_OK : E_NOINTERFACE;
+    }
+    ULONG STDMETHODCALLTYPE AddRef() override { return ++zahl; }
+    ULONG STDMETHODCALLTYPE Release() override { const ULONG n = --zahl; if (!n) delete this; return n; }
+    HRESULT STDMETHODCALLTYPE DragEnter(IDataObject *d, DWORD, POINTL, DWORD *wirkung) override {
+        passt = !dateien(d).empty();
+        *wirkung = passt ? *wirkung & DROPEFFECT_COPY : DROPEFFECT_NONE;
+        if (passt) ueber(true);
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE DragOver(DWORD, POINTL, DWORD *wirkung) override {
+        *wirkung = passt ? *wirkung & DROPEFFECT_COPY : DROPEFFECT_NONE;
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE DragLeave() override { if (passt) ueber(false); return S_OK; }
+    HRESULT STDMETHODCALLTYPE Drop(IDataObject *d, DWORD, POINTL, DWORD *wirkung) override {
+        *wirkung = passt ? *wirkung & DROPEFFECT_COPY : DROPEFFECT_NONE;
+        if (!passt) return S_OK;
+        ueber(false);
+        da(dateien(d));
+        return S_OK;
+    }
+private:
+    std::atomic<ULONG> zahl{1};
+    std::wstring endung;
+    std::function<void(bool)> ueber;
+    std::function<void(std::vector<fs::path>)> da;
+    bool passt = false;
+
+    std::vector<fs::path> dateien(IDataObject *d) const {
+        std::vector<fs::path> r;
+        FORMATETC f{CF_HDROP, nullptr, DVASPECT_CONTENT, -1, TYMED_HGLOBAL};
+        STGMEDIUM m{};
+        if (!d || FAILED(d->GetData(&f, &m))) return r;
+        HDROP h = (HDROP)m.hGlobal;
+        for (UINT i = 0, n = DragQueryFileW(h, 0xFFFFFFFF, nullptr, 0); i < n; ++i) {
+            std::wstring p(DragQueryFileW(h, i, nullptr, 0) + 1, L'\0');
+            p.resize(DragQueryFileW(h, i, p.data(), (UINT)p.size()));
+            if (p.size() > endung.size() && _wcsicmp(p.c_str() + p.size() - endung.size(), endung.c_str()) == 0) r.emplace_back(p);
+        }
+        ReleaseStgMedium(&m);
+        return r;
+    }
+};
+
 }
 
 namespace system_ {
@@ -158,6 +214,27 @@ bool oeffnen(const std::string &ziel) {
 std::optional<fs::path> ordner_waehlen(const std::string &titel, const fs::path &beginn) { return dialog(titel, beginn, true, "", {}); }
 std::optional<fs::path> datei_waehlen(const std::string &titel, const std::string &art, const std::vector<std::string> &endungen, const fs::path &beginn) {
     return dialog(titel, beginn, false, art, endungen);
+}
+
+bool in_papierkorb(const fs::path &p) {
+    std::wstring von = p.wstring();
+    std::replace(von.begin(), von.end(), L'/', L'\\');
+    von += L'\0';                          // die Liste endet mit zwei Nullen
+    SHFILEOPSTRUCTW o{};
+    o.hwnd = GetActiveWindow();
+    o.wFunc = FO_DELETE;
+    o.pFrom = von.c_str();
+    // Ohne Papierkorb, etwa auf manchen USB-Sticks, fragt Windows vor dem endgültigen Löschen
+    o.fFlags = FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_WANTNUKEWARNING | FOF_SILENT | FOF_NOERRORUI;
+    std::error_code ec;
+    return SHFileOperationW(&o) == 0 && !o.fAnyOperationsAborted && !fs::exists(p, ec);
+}
+
+void nimm_dateien(void *fenster, const std::string &endung, std::function<void(bool)> ueber, std::function<void(std::vector<fs::path>)> da) {
+    auto *ablage = new Ablage(endung, ueber, da);
+    RevokeDragDrop((HWND)fenster);          // das Ziel von winit, das Dateien nur verschluckt
+    RegisterDragDrop((HWND)fenster, ablage);
+    ablage->Release();
 }
 
 std::vector<fs::path> gog_ordner() {

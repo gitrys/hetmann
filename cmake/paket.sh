@@ -15,7 +15,7 @@ cp "$exe" "$o/Hetmann.exe"
 sed 's/$/\r/' paket/LIESMICH.txt > "$o/LIESMICH.txt"
 cp LICENSE "$o/LICENSE.txt"
 cp QUELLEN.md "$o/"
-cp lizenzen/* ui/schriften/OFL-*.txt drittes/json-LICENSE.MIT "$o/lizenzen/"
+cp lizenzen/* ui/schriften/OFL-*.txt drittes/json-LICENSE.MIT drittes/miniz-LICENSE.MIT "$o/lizenzen/"
 git archive --format=zip --prefix="hetmann-$fassung/" -o "$o/Quelltext/Hetmann_$fassung.zip" HEAD
 cmake/custom_quellen.sh "$custom" "$o/Quelltext"
 

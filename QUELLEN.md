@@ -5,6 +5,7 @@
 - [Slint](https://slint.dev) 1.19.1, hier unter der GPL 3. Die Rust-Bibliotheken darin und ihre Lizenztexte stehen in
   `lizenzen/Slint_Bibliotheken.txt` (erzeugt mit `cmake/lizenzen.py`)
 - [JSON for Modern C++](https://github.com/nlohmann/json) 3.12.0 von Niels Lohmann, MIT-Lizenz (`drittes/json-LICENSE.MIT`, im Paket unter `lizenzen/`)
+- [miniz](https://github.com/richgel999/miniz) 3.1.1 von Rich Geldreich und anderen, MIT-Lizenz (`drittes/miniz-LICENSE.MIT`, im Paket unter `lizenzen/`)
 - Laufzeit von GCC (GPL 3 mit GCC Runtime Library Exception) und [mingw-w64](https://www.mingw-w64.org) (ZPL 2.1, winpthreads unter MIT),
   beides fest in der Windows-Fassung, Texte in `lizenzen/`
 - Wie die Ports gestartet werden, stammt aus dem Starter von MiauKuh

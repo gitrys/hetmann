@@ -1,8 +1,10 @@
 // Verbindet den Kern mit der Oberfläche in ui/. Nach jeder Änderung rechnet zeige() die ganze Anzeige neu aus.
 #include "hetmann.h"
+#include "modzip.h"
 #include "start.h"
 #include <chrono>
 #include <cmath>
+#include <deque>
 #include <numeric>
 #include <thread>
 
@@ -39,6 +41,12 @@ static Wahl wahl(const std::string &text, bool an, bool aus = false, const std::
     return w;
 }
 
+static std::string ohne_rand(std::string s) {
+    s.erase(0, s.find_first_not_of(" \t"));
+    s.erase(s.find_last_not_of(" \t") + 1);
+    return s;
+}
+
 class Fenster {
 public:
     Fenster() : ui_(Hetmann::create()), app_(ui_->global<App>()) {
@@ -53,7 +61,7 @@ public:
     }
 
     void laufen() {
-        slint::Timer::single_shot(std::chrono::milliseconds(0), [this] { passe_groesse_an(); });
+        slint::Timer::single_shot(std::chrono::milliseconds(0), [this] { passe_groesse_an(); nimm_zips_an(); });
         ui_->run();
         auto g = ui_->window().size();
         float f = system_faktor_ > 0 ? system_faktor_ : ui_->window().scale_factor();
@@ -62,6 +70,7 @@ public:
             kern_.einst.hoehe = (int)(g.height / f);
         }
         kern_.speichern();
+        for (const Spiel &s : kern_.spiele) schliesse_zip(s);
     }
 
 private:
@@ -91,10 +100,34 @@ private:
     Liste<ExtraZeile> extra_zeilen_;
     Liste<ModZeile> mod_zeilen_;
     std::vector<ModZeile> gezeigt_;         // was gerade in der Mods-Liste steht
+    Liste<ProfilZeile> profile_;
+    Liste<DatenZeile> paket_daten_;
+    Liste<SharedString> paket_sektionen_;
+
+    std::deque<fs::path> zips_;             // warten noch
+    std::vector<ModImZip> paket_;           // das gerade gezeigte
+    std::set<std::string> neu_;             // eben installierte Mods, hervorgehoben
+    std::function<void()> zurueck_;         // „Rückgängig“ unter „Spielen“
 
     Spiel &spiel() { return kern_.spiele[jetzt_]; }
 
-    void geaendert() { kern_.speichern(); zeige(); }
+    void geaendert() {
+        neu_.clear();
+        zurueck_ = {};
+        app_.set_nachricht("");
+        kern_.speichern();
+        zeige();
+    }
+
+    // Wie geaendert(), sagt aber unter „Spielen“, was passiert ist, und kann es zurücknehmen
+    void merke(const std::string &was, std::function<void()> zurueck, std::set<std::string> neu = {}) {
+        geaendert();
+        neu_ = std::move(neu);
+        zurueck_ = std::move(zurueck);
+        app_.set_nachricht(SharedString(was));
+        app_.set_nachricht_knopf(zurueck_ ? "Rückgängig" : "");
+        if (!neu_.empty()) zeige();
+    }
 
     void melde(const std::string &titel, const std::string &text, const std::string &knopf = "", std::function<void()> aktion = {}) {
         aktion_ = aktion;
@@ -420,6 +453,7 @@ private:
                 z.offen = offen_.count("m:" + id);
                 if (!z.offen) z.tipp = SharedString(m.beschreibung + (z.verlauf ? "\nÄndert den Spielverlauf." : "") + (aus ? "\nMods gibt es nur bei Custom." : ""));
                 z.liste = !m.liste.empty();
+                z.neu = neu_.count(id);
                 z.nr = nr;
                 z.sektion = (int)t;
                 ++nr;
@@ -435,6 +469,208 @@ private:
         app_.set_sektionen((int)s.wahl.sektionen.size());
         app_.set_mods_mit_verlauf(std::any_of(zeilen.begin(), zeilen.end(), [](const ModZeile &z) { return z.verlauf; }));
         gezeigt_ = zeilen;
+
+        std::vector<ProfilZeile> profile;
+        for (size_t i = 0; i < s.wahl.profile.size(); ++i) {
+            const Profil &p = s.wahl.profile[i];
+            const auto n = std::count_if(p.an.begin(), p.an.end(), [&](auto &id) { return s.mods.count(id); });
+            ProfilZeile z{};
+            z.name = SharedString(p.name);
+            z.zahl = SharedString(n ? std::to_string(n) + " an" : "keine an");
+            z.an = i == s.wahl.profil;
+            profile.push_back(z);
+        }
+        profile_.setze(profile);
+        app_.set_profil_name(profile[s.wahl.profil].name);
+        app_.set_profil_zahl(profile[s.wahl.profil].zahl);
+    }
+
+    // ------------------------------------------------ Mods installieren und entfernen
+
+    void nimm_zips_an() {
+#ifdef _WIN32
+        void *fenster = ui_->window().win32_hwnd();
+        if (!fenster) return slint::Timer::single_shot(std::chrono::milliseconds(100), [this] { nimm_zips_an(); });
+        system_::nimm_dateien(fenster, "zip", [this](bool darueber) { app_.set_zip_darueber(darueber); }, [this](std::vector<fs::path> dateien) {
+            // Der Explorer wartet, bis das Loslassen erledigt ist, also erst danach nachsehen
+            slint::Timer::single_shot(std::chrono::milliseconds(0), [this, dateien] {
+                zips_.insert(zips_.end(), dateien.begin(), dateien.end());
+                naechstes_zip();
+            });
+        });
+#endif
+    }
+
+    static std::string anzahl(size_t n, const std::string &eins, const std::string &viele) { return n == 1 ? eins : std::to_string(n) + " " + viele; }
+    static std::string version(const Mod &m) { return m.version.empty() ? "ohne Nummer" : m.version; }
+
+    // Zeigt, was im nächsten Zip steckt. Installiert wird erst mit paket_ok()
+    void naechstes_zip() {
+        if (zips_.empty() || app_.get_paket_offen()) return;
+        const fs::path zip = zips_.front();
+        zips_.pop_front();
+        if (spiel().custom.empty())
+            for (size_t i = 0; i < kern_.spiele.size(); ++i) if (!kern_.spiele[i].custom.empty()) { app_.invoke_zu_spiel((int)i); break; }
+        const Spiel &s = spiel();
+        if (s.custom.empty()) {
+            zips_.clear();
+            return melde("Hier gehen keine Mods", "Mods gibt es bisher nur für die Schicksalsklinge, und dort nur mit der Custom-Fassung. Hetmann hat sie nicht gefunden.");
+        }
+        app_.set_rad(false);
+        app_.set_profil_menue(false);
+        std::string fehler;
+        paket_ = oeffne_zip(s, zip, fehler);
+
+        std::vector<DatenZeile> daten;
+        auto zeile = [&](const std::string &name, const std::string &wert) { daten.push_back({SharedString(name), SharedString(wert)}); };
+        std::string titel, was, knopf;
+        const auto neue = std::count_if(paket_.begin(), paket_.end(), [](auto &p) { return p.fall == ModImZip::Neu; });
+        const bool nichts = std::all_of(paket_.begin(), paket_.end(), [](auto &p) { return p.fall == ModImZip::Gleich; });
+        if (paket_.empty()) {
+            titel = "Das lässt sich nicht installieren";
+            was = fehler;
+        } else if (paket_.size() == 1) {
+            const ModImZip &p = paket_[0];
+            const Mod &m = p.mod;
+            titel = m.name;
+            was = m.beschreibung;
+            if (p.fall == ModImZip::Neu) {
+                knopf = "Installieren";
+                zeile("Version", version(m) + (m.autor.empty() ? "" : ", von " + m.autor));
+                std::string aendert = mod_aendert_verlauf(s, m) ? "Den Spielverlauf. Vor dem ersten Start damit sichert Hetmann deine Spielstände." : "";
+                if (aendert.empty()) {
+                    if (ist_ordner(p.ordner / "texte")) aendert = "Texte";
+                    if (!m.dateien.empty()) aendert += (aendert.empty() ? "" : " und ") + anzahl(m.dateien.size(), "eine Datei des Spiels", "Dateien des Spiels");
+                }
+                if (!aendert.empty()) zeile("Ändert", aendert);
+                std::string braucht;
+                for (auto &b : m.braucht) if (!mod_an(s, b)) {
+                    auto da = s.mods.find(b);
+                    braucht += (braucht.empty() ? "" : ", ") + ("„" + (da == s.mods.end() ? b : da->second.name) + "“") + (da == s.mods.end() ? " (fehlt)" : " (ist aus)");
+                }
+                if (!braucht.empty()) zeile("Braucht", braucht);
+                Spiel mit = s;
+                mit.mods[m.id] = m;
+                if (auto k = mod_konflikte(mit, m.id); !k.empty()) zeile("Mögliche Konflikte", k);
+            } else if (p.fall == ModImZip::Gleich) {
+                titel = "Schon installiert";
+                was = "Genau diese Version von „" + m.name + "“ hast du schon. Es gibt nichts zu tun.";
+            } else {
+                const Mod &da = s.mods.at(m.id);
+                knopf = p.fall == ModImZip::Neuer ? "Aktualisieren" : "Ersetzen";
+                if (p.fall == ModImZip::Aelter) was = "Im Zip steckt eine ältere Version, als du sie hast.";
+                if (p.fall == ModImZip::Anders) was = "Diese Version hast du schon, im Zip steckt aber etwas anderes. Vielleicht wurde sie nachträglich geändert.";
+                was += (was.empty() ? "" : "\n") + std::string("Haken und Platz in der Liste bleiben.");
+                zeile("Installiert", (da.name == m.name ? "" : "„" + da.name + "“, ") + "Version " + version(da));
+                zeile("Im Zip", (da.name == m.name ? "" : "„" + m.name + "“, ") + "Version " + version(m));
+            }
+        } else {
+            titel = std::to_string(paket_.size()) + " Mods in einem Zip";
+            was = nichts ? "Du hast sie alle schon, genau in diesen Versionen." : "Hetmann installiert alle, die du noch nicht hast, und aktualisiert die anderen.";
+            knopf = nichts ? "" : "Installieren";
+            for (size_t i = 0; i < paket_.size() && i < 8; ++i) {
+                const ModImZip &p = paket_[i];
+                const std::string v = version(p.mod);
+                zeile(p.fall == ModImZip::Neu ? "Neu" : p.fall == ModImZip::Gleich ? "Schon da" : p.fall == ModImZip::Neuer ? "Aktualisiert" : "Ersetzt",
+                    p.mod.name + ", " + (p.fall == ModImZip::Neu || p.fall == ModImZip::Gleich ? v : version(s.mods.at(p.mod.id)) + " wird zu " + v));
+            }
+            if (paket_.size() > 8) zeile("", "und " + std::to_string(paket_.size() - 8) + " weitere");
+        }
+        std::vector<SharedString> sektionen;
+        for (auto &x : s.wahl.sektionen) sektionen.push_back(SharedString(x.name));
+        sektionen.push_back("Ohne Sektion");
+        paket_sektionen_.setze(sektionen);
+        paket_daten_.setze(daten);
+        app_.set_paket_sektion((int)sektionen.size() - 1);
+        app_.set_paket_ein(true);
+        app_.set_paket_neu(neue > 0);
+        app_.set_paket_datei(SharedString(text(zip.filename())));
+        app_.set_paket_titel(SharedString(titel));
+        app_.set_paket_text(SharedString(was));
+        app_.set_paket_knopf(SharedString(knopf));
+        app_.set_paket_offen(true);
+        app_.set_fokus_weg(app_.get_fokus_weg() + 1);       // damit Enter und Escape hier ankommen
+    }
+
+    void schliesse_paket() {
+        app_.set_paket_offen(false);
+        paket_.clear();
+        schliesse_zip(spiel());
+        slint::Timer::single_shot(std::chrono::milliseconds(0), [this] { naechstes_zip(); });
+    }
+
+    void installiere() {
+        Spiel &s = spiel();
+        const Wahl_ vorher = s.wahl;
+        std::vector<ModSicherung> alt;
+        std::set<std::string> neue, alle;
+        std::string fehler, was;
+        for (auto &p : paket_) {
+            if (p.fall == ModImZip::Gleich) continue;
+            ModSicherung a;
+            if (!tausche_mod(s, p.mod.id, p.ordner, a, fehler)) break;
+            alt.push_back(a);
+            alle.insert(p.mod.id);
+            if (p.fall == ModImZip::Neu) neue.insert(p.mod.id);
+            was = "„" + p.mod.name + "“ ist " + (p.fall == ModImZip::Neu ? "installiert." : "jetzt Version " + version(p.mod) + ".");
+        }
+        const size_t nach = app_.get_paket_sektion();
+        const bool ein = app_.get_paket_ein();
+        schliesse_paket();
+        if (!fehler.empty()) {
+            std::string egal;
+            for (auto &a : alt) stelle_mod_her(s, a, egal);
+            kern_.suchen(s);
+            zeige();
+            return melde("Die Installation hat nicht geklappt", fehler);
+        }
+        kern_.suchen(s);
+        // Neue stehen jetzt ganz unten, von dort in die gewünschte Sektion
+        auto teile = mods_je_sektion(s.wahl);
+        Modliste dazu;
+        for (auto &teil : teile) std::erase_if(teil, [&](auto &m) { if (!neue.count(m.first)) return false; dazu.push_back(m); return true; });
+        auto &ziel = teile[std::min(nach, teile.size() - 1)];
+        ziel.insert(ziel.end(), dazu.begin(), dazu.end());
+        setze_mods(s.wahl, teile);
+        for (auto &id : neue) schalte_mod(s.wahl, id, ein);
+        if (!neue.empty() && nach < s.wahl.sektionen.size()) s.wahl.sektionen[nach].zu = false;
+        if (alle.size() > 1) was = std::to_string(alle.size()) + " Mods sind installiert.";
+        zeige_mod_seite();
+        merke(was, [this, vorher, alt] { nimm_zurueck(vorher, alt); }, alle);
+        // Die Zeile gibt es erst nach dem nächsten Zeichnen
+        slint::Timer::single_shot(std::chrono::milliseconds(80), [this] { app_.set_hin(app_.get_hin() + 1); });
+    }
+
+    // Die neue Mod soll man sehen, auch wenn die Liste gerade nicht offen ist
+    void zeige_mod_seite() {
+        if (kern_.einst.design == 0) app_.set_seite(Seite::Mods);
+        if (kern_.einst.design == 1) app_.set_alles(true);
+    }
+
+    void entferne_mod(int nr) {
+        Spiel &s = spiel();
+        const std::string id = s.wahl.mods[nr].first, name = s.mods.at(id).name;
+        const Wahl_ vorher = s.wahl;
+        ModSicherung alt;
+        std::string fehler;
+        const bool weg = tausche_mod(s, id, {}, alt, fehler);
+        kern_.suchen(s);
+        if (!weg) { zeige(); return melde("Die Mod ließ sich nicht entfernen", fehler); }
+        offen_.erase("m:" + id);
+        merke("„" + name + "“ ist entfernt.", [this, vorher, alt] { nimm_zurueck(vorher, {alt}); });
+    }
+
+    void nimm_zurueck(const Wahl_ &vorher, const std::vector<ModSicherung> &ordner) {
+        Spiel &s = spiel();
+        std::string fehler;
+        for (auto &a : ordner) if (!stelle_mod_her(s, a, fehler)) break;
+        s.wahl.mods = vorher.mods;
+        s.wahl.sektionen = vorher.sektionen;
+        s.wahl.profile = vorher.profile;
+        s.wahl.profil = vorher.profil;
+        kern_.suchen(s);
+        merke("Rückgängig gemacht.", {});
+        if (!fehler.empty()) melde("Das ließ sich nicht ganz zurücknehmen", fehler);
     }
 
     // Eine Mod woandershin: in welche Sektion (hinter der letzten: ohne Sektion) und dort an welche Stelle
@@ -470,6 +706,9 @@ private:
         app_.set_extras(extra_zeilen_.modell);
         app_.set_mods(mod_zeilen_.modell);
         app_.set_arten(arten_.modell);
+        app_.set_profile(profile_.modell);
+        app_.set_paket_daten(paket_daten_.modell);
+        app_.set_paket_sektionen(paket_sektionen_.modell);
 
         app_.on_waehle_design([this](int i) { kern_.einst.design = i; geaendert(); });
         app_.on_waehle_beim_oeffnen([this](int i) { kern_.einst.beim_oeffnen = i == 0 ? "zuletzt" : kern_.spiele[i - 1].id; geaendert(); });
@@ -482,7 +721,7 @@ private:
             jetzt_ = i;
             offen_.clear();
             klang_offen_ = klang_hinweis_ = "";
-            zeige();
+            geaendert();
         });
         app_.on_waehle_ordner([this](int i) {
             Spiel &s = kern_.spiele[i];
@@ -539,7 +778,38 @@ private:
             zeige();
         });
 
-        app_.on_klick_mod([this](int i) { spiel().wahl.mods[i].second ^= true; geaendert(); });
+        app_.on_klick_mod([this](int i) {
+            const auto m = spiel().wahl.mods[i];
+            schalte_mod(spiel().wahl, m.first, !m.second);
+            geaendert();
+        });
+        app_.on_waehle_profil([this](int i) { nimm_profil(spiel().wahl, i); geaendert(); });
+        app_.on_neues_profil([this] {
+            neues_profil(spiel().wahl);
+            geaendert();
+            app_.set_benennt_profil((int)spiel().wahl.profil);
+        });
+        app_.on_benenne_profil([this](int i, SharedString name) {
+            const std::string n = ohne_rand(std::string(name));
+            auto &x = spiel().wahl.profile;
+            if (n.empty() || i < 0 || i >= (int)x.size() || x[i].name == n) return;
+            x[i].name = n;
+            geaendert();
+        });
+        app_.on_loesche_profil([this](int i) {
+            Wahl_ &w = spiel().wahl;
+            if (w.profile.size() < 2) return;
+            const Wahl_ vorher = w;
+            loesche_profil(w, i);
+            merke("Profil „" + vorher.profile[i].name + "“ ist gelöscht. Die Mods sind noch da.", [this, vorher] { nimm_zurueck(vorher, {}); });
+        });
+        app_.on_waehle_zip([this] {
+            if (auto p = system_::datei_waehlen("Mod installieren", "Zip-Dateien", {"zip"}, {})) { zips_.push_back(*p); naechstes_zip(); }
+        });
+        app_.on_paket_ok([this] { installiere(); });
+        app_.on_paket_zu([this] { schliesse_paket(); });
+        app_.on_entferne_mod([this](int i) { entferne_mod(i); });
+        app_.on_nachricht_aktion([this] { if (auto z = std::move(zurueck_)) z(); });
         app_.on_klappe_mod([this](int i) { klappe("m:" + spiel().wahl.mods[i].first); });
         app_.on_schiebe_mod([this](int i, int um) {
             // Am Rand einer Sektion geht es in die nächste
@@ -580,9 +850,7 @@ private:
         });
         app_.on_benenne_sektion([this](int i, SharedString name) {
             app_.set_benennt(-1);
-            std::string n(name);
-            n.erase(0, n.find_first_not_of(" \t"));
-            n.erase(n.find_last_not_of(" \t") + 1);
+            const std::string n = ohne_rand(std::string(name));
             auto &x = spiel().wahl.sektionen;
             if (n.empty() || i < 0 || i >= (int)x.size()) return;
             x[i].name = n;

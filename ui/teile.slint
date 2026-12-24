@@ -168,6 +168,13 @@ export component Spalte {
         content-height: max(self.height, inhalt.preferred-height);
         inhalt := VerticalLayout { width: f.width; alignment: start; @children }
     }
+    // Eine neue Mod soll zu sehen sein
+    property <int> hin-da: App.hin-da;
+    changed hin-da => {
+        if (App.hin-x >= root.absolute-position.x && App.hin-x < root.absolute-position.x + root.width) {
+            f.content-y = clamp(f.content-y - max(0px, App.hin-y + App.hin-hoehe - f.absolute-position.y - f.height) + max(0px, f.absolute-position.y - App.hin-y), -root.mehr, 0px);
+        }
+    }
     // Eine Mod am Rand festhalten blättert weiter
     property <length> zy: App.zieh-y - self.absolute-position.y;
     Timer {
@@ -207,6 +214,9 @@ export component Gruppe {
     in property <string> verweis2;          // steht davor
     in property <string> verweis2-tipp;
     callback verweis2-geklickt();
+    in property <string> verweis3;          // und der noch davor
+    in property <string> verweis3-tipp;
+    callback verweis3-geklickt();
     VerticalLayout {
         padding-bottom: Stil.brief ? 14px : 24px;
         HorizontalLayout {
@@ -216,6 +226,7 @@ export component Gruppe {
                 T { text: root.titel; font-weight: Stil.fett; font-size: Stil.brief ? 19px : 17px; height: 30px; }
                 if root.erklaerung != "": Infozeichen { tipp: root.erklaerung; }
             }
+            if root.verweis3 != "": Verweis { text: root.verweis3; tipp: root.verweis3-tipp; geklickt => { root.verweis3-geklickt(); } }
             if root.verweis2 != "": Verweis { text: root.verweis2; tipp: root.verweis2-tipp; geklickt => { root.verweis2-geklickt(); } }
             if root.verweis != "": Verweis { text: root.verweis; tipp: root.verweis-tipp; geklickt => { root.verweis-geklickt(); } }
         }
@@ -382,7 +393,7 @@ component Verlaufszeichen inherits VerticalLayout {
     Image { width: 14px; height: 14px; source: @image-url("bilder/wuerfel.svg"); colorize: root.farbe; }
 }
 
-component Knopfbild inherits Klick {
+export component Knopfbild inherits Klick {
     in property <image> bild;
     width: 18px;
     Image { width: 14px; height: 14px; source: root.bild; colorize: root.aktiv ? Stil.tinte : Stil.rand; }
@@ -472,6 +483,27 @@ component Modkopf inherits HorizontalLayout {
     }
 }
 
+// Welches Profil gilt. Die Auswahl öffnet sich darüber und verschiebt nichts, siehe Profilmenue in hetmann.slint
+export component Profilzeile inherits HorizontalLayout {
+    height: 44px; padding-top: 3px; padding-bottom: 7px; spacing: 12px;
+    T { text: "Profil"; color: Stil.matt; horizontal-stretch: 0; }
+    Klick {
+        horizontal-stretch: 1;
+        name: "Profil: " + App.profil-name; tipp: App.profil-menue ? "" : "Ein Profil merkt sich, welche Mods an sind.";
+        geklickt => {
+            App.menue-x = root.absolute-position.x; App.menue-y = root.absolute-position.y; App.menue-breite = root.width;
+            App.profil-menue = true;
+        }
+        Rectangle { border-width: 1px; border-color: Stil.rand; background: Stil.tafel; }
+        HorizontalLayout {
+            padding-left: 12px; padding-right: 10px; spacing: 10px;
+            T { text: App.profil-name; font-weight: Stil.fett; horizontal-stretch: 1; overflow: elide; min-width: 40px; }
+            T { text: App.profil-zahl; color: Stil.matt; font-size: Stil.klein; }
+            VerticalLayout { alignment: center; Pfeil { } }
+        }
+    }
+}
+
 export component ModsListe {
     property <bool> ueber: App.zug && App.zieh-x > root.absolute-position.x - 40px && App.zieh-x < root.absolute-position.x + root.width + 40px;
     property <length> einrueckung: App.mods.length > 0 && App.mods[0].kopf ? 16px : 0px;     // nur wenn es Sektionen gibt
@@ -489,15 +521,25 @@ export component ModsListe {
             property <int> grenze: ziel == 0 ? -1 : min(App.sektionen, m.sektion + (m.kopf && y0 < self.height / 2 ? 0 : 1));
             changed grenze => { if (self.grenze >= 0) { App.ziel-sektion = self.grenze; } }
             property <bool> gezogen: App.zieht >= 0 ? !m.kopf && App.zieht == m.nr : App.zug && App.zieht-sektion == m.sektion;
+            property <int> hin: m.neu ? App.hin : 0;
+            changed hin => {
+                if (m.neu) {
+                    App.hin-x = self.absolute-position.x; App.hin-y = self.absolute-position.y; App.hin-hoehe = self.height;
+                    App.hin-da += 1;
+                }
+            }
+            if m.neu: Rectangle { x: root.einrueckung - 5px; width: parent.width - self.x + 3px; background: Stil.akzent.with-alpha(14%); }
             VerticalLayout {
                 if m.kopf: Sektionskopf { m: m; opacity: zeile.gezogen ? 0.4 : 1; }
                 if !m.kopf: Modkopf { m: m; padding-left: root.einrueckung; opacity: zeile.gezogen ? 0.4 : 1; }
                 if !m.kopf && m.offen: VerticalLayout {
                     padding-left: root.einrueckung + Stil.einzug; padding-bottom: 10px; spacing: 4px;
                     Info { text: m.info; }
-                    if m.liste: HorizontalLayout {
-                        alignment: start;
-                        Verweis { text: "Alle Änderungen ansehen"; tipp: "Öffnet eine Textdatei, in der jede Änderung mit „von“ und „nach“ steht."; geklickt => { App.oeffne-mod-liste(m.nr); } }
+                    HorizontalLayout {
+                        height: 24px; alignment: space-between;
+                        if !m.liste: Rectangle { }
+                        if m.liste: Verweis { text: "Alle Änderungen ansehen"; tipp: "Öffnet eine Textdatei, in der jede Änderung mit „von“ und „nach“ steht."; geklickt => { App.oeffne-mod-liste(m.nr); } }
+                        Verweis { text: "Entfernen"; tipp: "Legt den Ordner der Mod in den Papierkorb. Gleich danach kannst du es noch rückgängig machen."; geklickt => { App.entferne-mod(m.nr); } }
                     }
                     if m.verlauf: Info { text: "Ändert den Spielverlauf. Was diese Mod ändert, bleibt in deinen Spielständen. Vor dem ersten Start damit legt der Starter eine Sicherung an."; }
                     if m.konflikte != "": Info { text: "Mögliche Konflikte: " + m.konflikte; }
@@ -508,7 +550,7 @@ export component ModsListe {
             if self.ziel > 0 && !m.kopf && App.zieht >= 0 && !self.gezogen: Rectangle { x: root.einrueckung; width: parent.width - self.x; y: zeile.ziel == 1 ? -1px : parent.height - 1px; height: 2px; background: Stil.akzent; }
             if m.kopf && App.zieht-sektion >= 0 && App.ziel >= 0 && App.ziel-sektion == m.sektion && m.sektion != App.zieht-sektion && m.sektion != App.zieht-sektion + 1: Rectangle { y: -1px; height: 2px; background: Stil.akzent; }
         }
-        if App.mods-zahl == 0: Info { text: "Noch keine Mods. Jede Mod ist ein eigener Ordner im Mods-Ordner."; }
+        if App.mods-zahl == 0: Info { text: "Noch keine Mods. Zieh ein Zip auf das Fenster oder klick auf „Installieren …“."; }
         if App.mods-mit-verlauf: HorizontalLayout {
             height: 26px; alignment: start; spacing: 8px;
             Verlaufszeichen { }
@@ -565,12 +607,16 @@ export component GruppeExtras inherits Gruppe {
 export component GruppeMods inherits Gruppe {
     titel: "Mods";
     erklaerung: App.mods-erklaerung;
+    verweis3: "Installieren …";
+    verweis3-tipp: "Installiert eine Mod aus einem Zip. Du kannst es auch einfach auf das Fenster ziehen.";
+    verweis3-geklickt => { App.waehle-zip(); }
     verweis2: "Neue Sektion";
     verweis2-tipp: "Legt eine Sektion an, in die du Mods ziehen kannst.";
     verweis2-geklickt => { App.neue-sektion(); }
-    verweis: "Ordner öffnen";
+    verweis: "Ordner";
     verweis-tipp: "Öffnet den Mods-Ordner. Jede Mod ist dort ein eigener Ordner.";
     verweis-geklickt => { App.oeffne-mods-ordner(); }
+    Profilzeile { }
     ModsListe { }
 }
 
@@ -614,12 +660,22 @@ export component Spielknopf inherits Hauptknopf {
     geklickt => { App.spielen(); }
 }
 
-export component Starthinweis inherits T {
-    text: App.art-hinweis;
-    color: Stil.matt;
-    font-size: Stil.klein;
-    vertical-alignment: top;
-    overflow: elide;
+// Sagt, was die Startart tut, oder was sich gerade an den Mods geändert hat
+export component Starthinweis {
+    in property <TextWrap> wrap: no-wrap;
+    property <bool> neu: App.nachricht != "";
+    property <length> knopf: neu && App.nachricht-knopf != "" ? mass.preferred-width + 14px : 0px;
+    mass := T { visible: false; text: App.nachricht-knopf; font-size: Stil.klein; }
+    t := T {
+        x: 0px; y: 0px; width: root.neu ? min(self.preferred-width, root.width - root.knopf) : root.width; height: root.height;
+        text: root.neu ? App.nachricht : App.art-hinweis;
+        color: root.neu ? Stil.tinte : Stil.matt;
+        font-size: Stil.klein; vertical-alignment: top; overflow: elide; wrap: root.wrap;
+    }
+    if root.knopf > 0px: Verweis {
+        x: t.width + 14px; y: 0px; width: self.preferred-width; height: mass.preferred-height;
+        text: App.nachricht-knopf; geklickt => { App.nachricht-aktion(); }
+    }
 }
 
 export component Radknopf inherits Klick {
