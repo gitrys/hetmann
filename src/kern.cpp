@@ -508,6 +508,29 @@ static void sammle_ordner(const fs::path &p, int tiefe, std::vector<fs::path> &r
     if (tiefe > 0) for (auto &u : inhalt(p)) if (ist_ordner(u) && r.size() < 3000) sammle_ordner(u, tiefe - 1, r);
 }
 
+// "Fanpatch v1.5t" -> "1.5t"
+static std::string nur_nummer(const std::string &v) {
+    static const std::regex nummer(R"(\d+(\.\d+)+[a-z]?)");
+    std::smatch m;
+    return std::regex_search(v, m, nummer) ? m.str() : "";
+}
+
+// Die Produktversion aus der Versionsangabe einer Windows-EXE. Dort steht alles in UTF-16.
+static std::string lies_produktversion(const std::string &exe) {
+    auto breit = [](const char *t) { std::string r; for (; *t; ++t) { r += *t; r += '\0'; } return r + std::string(2, '\0'); };
+    static const std::string anfang = breit("VS_VERSION_INFO"), feld = breit("ProductVersion");
+    size_t a = exe.find(anfang);
+    if (a == std::string::npos || (a = exe.find(feld, a)) == std::string::npos) return "";
+    a += feld.size();
+    std::string r;
+    for (size_t i = a; i + 1 < exe.size() && i < a + 128; i += 2) {
+        if (exe[i + 1] != 0) return "";
+        if (exe[i]) r += exe[i];
+        else if (!r.empty()) break;         // davor können Füllbytes stehen
+    }
+    return nur_nummer(r);
+}
+
 /* Sucht die Kennung in einer Spiel-EXE. Das Ergebnis bleibt gemerkt, bis sich die Datei ändert.
  * Unsere älteren EXEs haben noch keine Kennung, man erkennt sie an den Schaltern der Extras. */
 static const Koennen &lies_exe(const fs::path &p) {
@@ -519,6 +542,7 @@ static const Koennen &lies_exe(const fs::path &p) {
     Koennen k;
     const std::string exe = lies(p, 64 << 20), marke = "DSA-KENNUNG:";
     k.eigene = exe.find("DSA_EXTRA_") != std::string::npos;
+    k.produktversion = lies_produktversion(exe);
     if (size_t a = exe.find(marke + "{"); a != std::string::npos) {
         a += marke.size();
         json j = json::parse(exe.substr(a, std::min(exe.find('\0', a) - a, (size_t)4096)), nullptr, false);
@@ -560,7 +584,7 @@ fs::path Spiel::exe_datei() const {
     return {};
 }
 
-// MiauKuhs EXEs nennen ihre Fassung nicht, aber die spiele.json seines Starters: "Fanpatch v1.5t"
+// Die Fassung des Pakets steht in der spiele.json von MiauKuhs Starter: "Fanpatch v1.5t"
 static std::string lies_fassung(const Spiel &s, const fs::path &hier) {
     std::vector<fs::path> orte;
     fs::path p = s.programm;
@@ -570,9 +594,7 @@ static std::string lies_fassung(const Spiel &s, const fs::path &hier) {
         json j = lies_json(o / name);
         if (!j.is_object() || !j.contains("spiele") || !j["spiele"].is_array()) continue;
         for (auto &e : j["spiele"]) if (e.is_object() && wort(e, "id") == s.id) {
-            static const std::regex nummer(R"(\d+(\.\d+)+[a-z]?)");
-            const std::string v = wort(e, "version");
-            if (std::smatch m; std::regex_search(v, m, nummer)) return m.str();
+            if (std::string v = nur_nummer(wort(e, "version")); !v.empty()) return v;
         }
     }
     return "";
@@ -621,12 +643,19 @@ void Kern::suchen(Spiel &s) {
 
 void Kern::lies_koennen(Spiel &s) {
     s.koennen = {};
-    if (s.custom.empty()) return;
-    Startart art = s.wahl.art;
-    s.wahl.art = Custom;
-    fs::path exe = s.exe_datei();
+    s.fassung_nativ = s.fassung;
+    const Startart art = s.wahl.art;
+    if (!s.programm.empty()) {
+        s.wahl.art = Nativ;
+        fs::path exe = s.exe_datei();
+        if (!exe.empty()) if (std::string v = lies_exe(exe).produktversion; !v.empty()) s.fassung_nativ = v;
+    }
+    if (!s.custom.empty()) {
+        s.wahl.art = Custom;
+        fs::path exe = s.exe_datei();
+        if (!exe.empty()) s.koennen = lies_exe(exe);
+    }
     s.wahl.art = art;
-    if (!exe.empty()) s.koennen = lies_exe(exe);
 }
 
 std::string Kern::spielordner_gewaehlt(const fs::path &ordner, int fuer) {

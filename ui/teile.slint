@@ -39,6 +39,7 @@ export component Klick {
     callback geklickt();
     callback gezogen(length, length);
     callback losgelassen();
+    callback geschoben(int);                // Strg und Pfeil hoch oder runter: -1, 1
     accessible-role: button;
     accessible-label: name;
     accessible-description: tipp;
@@ -69,11 +70,13 @@ export component Klick {
         enabled: root.aktiv;
         key-pressed(e) => {
             if (e.text == Key.Return || e.text == Key.Space) { root.geklickt(); return accept; }
+            if (root.ziehbar && e.modifiers.control && e.text == Key.UpArrow) { root.geschoben(-1); return accept; }
+            if (root.ziehbar && e.modifiers.control && e.text == Key.DownArrow) { root.geschoben(1); return accept; }
             return reject;
         }
     }
     @children
-    if root.tipp != "" && App.zieht < 0: Tooltip { Tippfeld { text: root.tipp; } }
+    if root.tipp != "" && !App.zug: Tooltip { Tippfeld { text: root.tipp; } }
     if fs.has-focus: Rectangle { x: -3px; y: 0px; width: parent.width + 6px; border-width: 1px; border-color: Stil.akzent; }
 }
 
@@ -169,7 +172,7 @@ export component Spalte {
     property <length> zy: App.zieh-y - self.absolute-position.y;
     Timer {
         interval: 16ms;
-        running: App.zieht >= 0 && root.mehr > 0px && App.zieh-x > root.absolute-position.x && App.zieh-x < root.absolute-position.x + root.width && (root.zy < 36px || root.zy > root.height - 36px);
+        running: App.zug && root.mehr > 0px && App.zieh-x > root.absolute-position.x && App.zieh-x < root.absolute-position.x + root.width && (root.zy < 36px || root.zy > root.height - 36px);
         triggered => { f.content-y = clamp(f.content-y + (root.zy < 36px ? 6px : -6px), -root.mehr, 0px); }
     }
     if root.mehr > 0px: Rectangle {
@@ -188,8 +191,16 @@ export component Spalte {
     }
 }
 
+// Ein i, das beim Verweilen etwas erklärt
+export component Infozeichen inherits Klick {
+    aktiv: false; name: "Erklärung";
+    width: 18px;
+    Image { width: 16px; height: 16px; source: @image-url("bilder/info.svg"); colorize: Stil.matt; }
+}
+
 export component Gruppe {
     in property <string> titel;
+    in property <string> erklaerung;        // hinter einem i neben dem Titel
     in property <string> verweis;
     in property <string> verweis-tipp;
     callback verweis-geklickt();
@@ -200,7 +211,11 @@ export component Gruppe {
         padding-bottom: Stil.brief ? 14px : 24px;
         HorizontalLayout {
             spacing: 12px;
-            T { text: root.titel; font-weight: Stil.fett; font-size: Stil.brief ? 19px : 17px; height: 30px; horizontal-stretch: 1; }
+            HorizontalLayout {
+                spacing: 7px; alignment: start; horizontal-stretch: 1;
+                T { text: root.titel; font-weight: Stil.fett; font-size: Stil.brief ? 19px : 17px; height: 30px; }
+                if root.erklaerung != "": Infozeichen { tipp: root.erklaerung; }
+            }
             if root.verweis2 != "": Verweis { text: root.verweis2; tipp: root.verweis2-tipp; geklickt => { root.verweis2-geklickt(); } }
             if root.verweis != "": Verweis { text: root.verweis; tipp: root.verweis-tipp; geklickt => { root.verweis-geklickt(); } }
         }
@@ -381,6 +396,13 @@ component Sektionskopf inherits HorizontalLayout {
     if !root.benennt: Klick {
         aktiv: root.eigene; name: "Sektion " + m.name; tipp: root.eigene ? (m.offen ? "Zuklappen" : "Aufklappen") : "";
         geklickt => { App.klappe-sektion(m.nr); }
+        ziehbar: root.eigene;
+        gezogen(x, y) => { App.zieht-name = m.name; App.zieh-x = x; App.zieh-y = y; App.zieht-sektion = m.nr; }
+        losgelassen => {
+            if (App.zieht-sektion >= 0 && App.ziel >= 0) { App.lege-sektion(App.zieht-sektion, App.ziel-sektion); }
+            App.zieht-sektion = -1;
+        }
+        geschoben(um) => { App.lege-sektion(m.nr, um < 0 ? m.nr - 1 : m.nr + 2); }
         HorizontalLayout {
             spacing: 6px;
             HorizontalLayout {
@@ -417,8 +439,6 @@ component Sektionskopf inherits HorizontalLayout {
         padding-left: 6px;
         Knopfbild { bild: @image-url("bilder/stift.svg"); name: m.name + " umbenennen"; tipp: "Umbenennen"; geklickt => { App.benennt = m.nr; } }
         Knopfbild { bild: @image-url("bilder/weg.svg"); name: m.name + " auflösen"; tipp: "Sektion auflösen. Ihre Mods bleiben und stehen danach unter „Ohne Sektion“."; geklickt => { App.loesche-sektion(m.nr); } }
-        Knopfbild { bild: @image-url("bilder/hoch.svg"); aktiv: !m.erste; name: m.name + " nach oben"; tipp: "Sektion mit ihren Mods nach oben schieben"; geklickt => { App.schiebe-sektion(m.nr, -1); } }
-        Knopfbild { bild: @image-url("bilder/runter.svg"); aktiv: !m.letzte; name: m.name + " nach unten"; tipp: "Sektion mit ihren Mods nach unten schieben"; geklickt => { App.schiebe-sektion(m.nr, 1); } }
     }
 }
 
@@ -440,6 +460,7 @@ component Modkopf inherits HorizontalLayout {
             if (App.zieht >= 0 && App.ziel >= 0) { App.lege-mod(App.zieht, App.ziel, App.ziel-unten); }
             App.zieht = -1;
         }
+        geschoben(um) => { App.schiebe-mod(m.nr, um); }
         HorizontalLayout {
             spacing: 4px;
             T { text: m.name; color: Stil.farbe-von(m.an, m.aus); horizontal-stretch: 1; overflow: elide; min-width: 40px; }
@@ -449,13 +470,10 @@ component Modkopf inherits HorizontalLayout {
             VerticalLayout { alignment: center; Pfeil { offen: m.offen; } }
         }
     }
-    Rectangle { width: 2px; }
-    Knopfbild { bild: @image-url("bilder/hoch.svg"); aktiv: !m.erste; name: m.name + " nach oben"; tipp: "Nach oben schieben. Überschneiden sich zwei Mods, gewinnt die obere."; geklickt => { App.schiebe-mod(m.nr, -1); } }
-    Knopfbild { bild: @image-url("bilder/runter.svg"); aktiv: !m.letzte; name: m.name + " nach unten"; tipp: "Nach unten schieben. Überschneiden sich zwei Mods, gewinnt die obere."; geklickt => { App.schiebe-mod(m.nr, 1); } }
 }
 
 export component ModsListe {
-    property <bool> ueber: App.zieht >= 0 && App.zieh-x > root.absolute-position.x - 40px && App.zieh-x < root.absolute-position.x + root.width + 40px;
+    property <bool> ueber: App.zug && App.zieh-x > root.absolute-position.x - 40px && App.zieh-x < root.absolute-position.x + root.width + 40px;
     property <length> einrueckung: App.mods.length > 0 && App.mods[0].kopf ? 16px : 0px;     // nur wenn es Sektionen gibt
     VerticalLayout {
         for m[i] in App.mods: zeile := Rectangle {
@@ -463,12 +481,17 @@ export component ModsListe {
             property <length> y0: App.zieh-y - self.absolute-position.y;
             property <int> ziel: !root.ueber || (y0 < 0 && i > 0) || (y0 >= self.height && i < App.mods.length - 1) ? 0 : y0 < self.height / 2 && !m.kopf ? 1 : 2;
             changed ziel => {
-                if (self.ziel > 0) { App.ziel = i; App.ziel-unten = self.ziel == 2; }
-                else if (App.ziel == i) { App.ziel = -1; }
+                if (self.ziel > 0) {
+                    App.ziel = i; App.ziel-unten = self.ziel == 2;
+                } else if (App.ziel == i) { App.ziel = -1; }
             }
+            // Eine gezogene Sektion kommt vor die Überschrift unter dem Zeiger oder hinter die Sektion, in der er steht
+            property <int> grenze: ziel == 0 ? -1 : min(App.sektionen, m.sektion + (m.kopf && y0 < self.height / 2 ? 0 : 1));
+            changed grenze => { if (self.grenze >= 0) { App.ziel-sektion = self.grenze; } }
+            property <bool> gezogen: App.zieht >= 0 ? !m.kopf && App.zieht == m.nr : App.zug && App.zieht-sektion == m.sektion;
             VerticalLayout {
-                if m.kopf: Sektionskopf { m: m; }
-                if !m.kopf: Modkopf { m: m; padding-left: root.einrueckung; opacity: App.zieht == m.nr ? 0.4 : 1; }
+                if m.kopf: Sektionskopf { m: m; opacity: zeile.gezogen ? 0.4 : 1; }
+                if !m.kopf: Modkopf { m: m; padding-left: root.einrueckung; opacity: zeile.gezogen ? 0.4 : 1; }
                 if !m.kopf && m.offen: VerticalLayout {
                     padding-left: root.einrueckung + Stil.einzug; padding-bottom: 10px; spacing: 4px;
                     Info { text: m.info; }
@@ -481,8 +504,9 @@ export component ModsListe {
                     if m.hat-status: T { text: m.status; height: 22px; font-size: Stil.klein; color: m.warnung ? Stil.warnung : Stil.matt; overflow: elide; }
                 }
             }
-            if self.ziel > 0 && m.kopf: Rectangle { border-width: 2px; border-color: Stil.akzent; background: Stil.akzent.with-alpha(12%); }
-            if self.ziel > 0 && !m.kopf && App.zieht != m.nr: Rectangle { x: root.einrueckung; width: parent.width - self.x; y: zeile.ziel == 1 ? -1px : parent.height - 1px; height: 2px; background: Stil.akzent; }
+            if self.ziel > 0 && m.kopf && App.zieht >= 0: Rectangle { border-width: 2px; border-color: Stil.akzent; background: Stil.akzent.with-alpha(12%); }
+            if self.ziel > 0 && !m.kopf && App.zieht >= 0 && !self.gezogen: Rectangle { x: root.einrueckung; width: parent.width - self.x; y: zeile.ziel == 1 ? -1px : parent.height - 1px; height: 2px; background: Stil.akzent; }
+            if m.kopf && App.zieht-sektion >= 0 && App.ziel >= 0 && App.ziel-sektion == m.sektion && m.sektion != App.zieht-sektion && m.sektion != App.zieht-sektion + 1: Rectangle { y: -1px; height: 2px; background: Stil.akzent; }
         }
         if App.mods-zahl == 0: Info { text: "Noch keine Mods. Jede Mod ist ein eigener Ordner im Mods-Ordner."; }
         if App.mods-mit-verlauf: HorizontalLayout {
@@ -490,9 +514,8 @@ export component ModsListe {
             Verlaufszeichen { }
             T { text: "Ändert den Spielverlauf"; font-size: Stil.klein; color: Stil.matt; }
         }
-        if App.mods-zahl > 1: Info { text: "Zum Sortieren mit der Maus ziehen. Überschneiden sich zwei Mods, gewinnt die obere."; }
     }
-    if App.zieht >= 0: Rectangle {
+    if App.zug: Rectangle {
         x: App.zieh-x - root.absolute-position.x + 14px;
         y: App.zieh-y - root.absolute-position.y - self.height / 2;
         width: schild.preferred-width + 24px; height: 30px;
@@ -541,6 +564,7 @@ export component GruppeExtras inherits Gruppe {
 
 export component GruppeMods inherits Gruppe {
     titel: "Mods";
+    erklaerung: App.mods-erklaerung;
     verweis2: "Neue Sektion";
     verweis2-tipp: "Legt eine Sektion an, in die du Mods ziehen kannst.";
     verweis2-geklickt => { App.neue-sektion(); }

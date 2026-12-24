@@ -54,6 +54,7 @@ struct Koennen {
     int mods = 0, lua = 0;              // Version der Schnittstelle, 0 = kann sie nicht
     std::set<std::string> klang, extras;
     std::string fassung;                // worauf sie beruht, "1.5t"
+    std::string produktversion;         // aus den Eigenschaften der Windows-EXE, meistens leer
 };
 
 using Modliste = std::vector<std::pair<std::string, bool>>;     // id, an
@@ -100,6 +101,7 @@ struct Spiel {
     Koennen koennen;                        // der Custom-EXE zur gewählten Stufe
     bool falsche_fassung = false;
     std::string fassung;                    // von MiauKuhs Paket, "1.5t", leer = unbekannt
+    std::string fassung_nativ;              // von MiauKuhs EXEs, sonst die des Pakets
     std::vector<Extra> extras;              // die aus extras.json, danach die festen
     std::map<std::string, Mod> mods;
 

@@ -1,6 +1,6 @@
 import { App, Seite, Wahl } from "app.slint";
 import { Stil } from "stil.slint";
-import { T, Info, Klick, Pfeil, Verweis, Spalte, Bild, KlangListe, ExtrasListe, ModsListe, Lautstaerke, Startarten, Spielknopf, Hauptknopf, Starthinweis, Radknopf } from "teile.slint";
+import { T, Info, Klick, Pfeil, Verweis, Spalte, Bild, KlangListe, ExtrasListe, ModsListe, Infozeichen, Lautstaerke, Startarten, Spielknopf, Hauptknopf, Starthinweis, Radknopf } from "teile.slint";
 
 component Zeile {
     in property <int> nr;
@@ -102,10 +102,11 @@ export component Gemaelde {
                                 T { text: "Zurück"; color: Stil.akzent; }
                             }
                         }
-                        T { text: App.seite == Seite.musik ? "Musik" : App.seite == Seite.extras ? "Extras" : "Mods"; font-size: 21px; font-weight: 500; horizontal-stretch: 1; }
+                        T { text: App.seite == Seite.musik ? "Musik" : App.seite == Seite.extras ? "Extras" : "Mods"; font-size: 21px; font-weight: 500; }
+                        HorizontalLayout { horizontal-stretch: 1; alignment: start; if App.seite == Seite.mods: Infozeichen { tipp: App.mods-erklaerung; } }
                         if App.seite == Seite.extras && App.extras.length > 0: Verweis { text: App.extras-alle-offen ? "Alle zuklappen" : "Alle aufklappen"; geklickt => { App.klappe-alle-extras(); } }
                         if App.seite == Seite.mods: Verweis { text: "Neue Sektion"; tipp: "Legt eine Sektion an, in die du Mods ziehen kannst."; geklickt => { App.neue-sektion(); } }
-                        if App.seite == Seite.mods: Verweis { text: "Ordner öffnen"; geklickt => { App.oeffne-mods-ordner(); } }
+                        if App.seite == Seite.mods: Verweis { text: "Ordner"; tipp: "Öffnet den Mods-Ordner. Jede Mod ist dort ein eigener Ordner."; geklickt => { App.oeffne-mods-ordner(); } }
                     }
                     Rectangle { height: max(1px, 1phx); background: Stil.linie; }
                     Rectangle { height: 8px; }

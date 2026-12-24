@@ -224,7 +224,8 @@ private:
             arten[i].kurz = "";                 // steht klein darunter
             arten[i].tipp = SharedString(art_text(s, (Startart)i));
         }
-        arten[Nativ].kurz = arten[DOSBox].kurz = SharedString(s.fassung);
+        arten[Nativ].kurz = SharedString(s.fassung_nativ);
+        arten[DOSBox].kurz = SharedString(s.fassung);
         arten[Custom].kurz = SharedString(s.hat_custom() ? s.koennen.fassung : "nur Teil 1");
         arten[Browser].kurz = "online";
         arten[Remaster].kurz = "geplant";
@@ -235,7 +236,7 @@ private:
     }
 
     static std::string art_text(const Spiel &s, Startart art) {
-        const std::string nr = s.fassung.empty() ? "" : " " + s.fassung;
+        const std::string &f = art == Nativ ? s.fassung_nativ : s.fassung, nr = f.empty() ? "" : " " + f;
         switch (art) {
         case Nativ: return "Startet die Fassung" + nr + " von MiauKuh, unverändert." + (s.hat_custom() ? " Extras und Mods gibt es bei Custom." : "");
         case Custom: return !s.hat_custom() ? "Gibt es bisher nur für die Schicksalsklinge." : s.custom.empty() ? "Die Custom-Fassung wurde nicht gefunden. „Spielen“ fragt nach dem Ordner."
@@ -395,8 +396,7 @@ private:
                 const auto &teil = je_sektion[t];
                 k.zahl = SharedString(teil.empty() ? "leer" : std::to_string(std::count_if(teil.begin(), teil.end(), [](auto &m) { return m.second; })) + " von " + std::to_string(teil.size()));
                 k.offen = !zu;
-                k.erste = t == 0;
-                k.letzte = t + 1 >= s.wahl.sektionen.size();
+                k.sektion = (int)t;
                 zeilen.push_back(k);
             }
             for (auto &[id, gewaehlt] : je_sektion[t]) {
@@ -421,8 +421,7 @@ private:
                 if (!z.offen) z.tipp = SharedString(m.beschreibung + (z.verlauf ? "\nÄndert den Spielverlauf." : "") + (aus ? "\nMods gibt es nur bei Custom." : ""));
                 z.liste = !m.liste.empty();
                 z.nr = nr;
-                z.erste = nr == 0 && t == 0;            // darüber kann noch eine leere Sektion stehen
-                z.letzte = nr + 1 == (int)s.wahl.mods.size() && t + 1 == je_sektion.size();
+                z.sektion = (int)t;
                 ++nr;
                 an += gilt && gewaehlt && stand != ModStand::Gesperrt;
                 if (!zu) zeilen.push_back(z);
@@ -433,6 +432,7 @@ private:
         app_.set_mods_aus(aus);
         app_.set_mods_an(an);
         app_.set_mods_zahl((int)s.wahl.mods.size());
+        app_.set_sektionen((int)s.wahl.sektionen.size());
         app_.set_mods_mit_verlauf(std::any_of(zeilen.begin(), zeilen.end(), [](const ModZeile &z) { return z.verlauf; }));
         gezeigt_ = zeilen;
     }
@@ -567,12 +567,14 @@ private:
             app_.set_benennt(0);
         });
         app_.on_klappe_sektion([this](int i) { spiel().wahl.sektionen[i].zu ^= true; geaendert(); });
-        app_.on_schiebe_sektion([this](int i, int um) {
+        app_.on_lege_sektion([this](int i, int vor) {
             auto &x = spiel().wahl.sektionen;
-            if (i + um < 0 || i + um >= (int)x.size()) return;
+            const int n = (int)x.size();
+            if (i < 0 || i >= n || vor < 0 || vor > n || vor == i || vor == i + 1) return;
             auto alle = mods_je_sektion(spiel().wahl);
-            std::swap(x[i], x[i + um]);
-            std::swap(alle[i], alle[i + um]);
+            auto ruecke = [&](auto v) { if (vor > i) std::rotate(v + i, v + i + 1, v + vor); else std::rotate(v + vor, v + i, v + i + 1); };
+            ruecke(x.begin());
+            ruecke(alle.begin());
             setze_mods(spiel().wahl, alle);
             geaendert();
         });

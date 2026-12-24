@@ -67,7 +67,7 @@ export component Hetmann inherits Window {
     tasten := FocusScope {
         key-pressed(e) => {
             if (e.text == Key.Escape) {
-                if (App.zieht >= 0) { App.zieht = -1; }
+                if (App.zug) { App.zieht = -1; App.zieht-sektion = -1; }
                 else if (App.meldung-titel != "") { App.meldung-titel = ""; }
                 else if (App.rad) { App.rad = false; }
                 else { App.alles = false; App.seite = Seite.keine; App.zeile = -1; }
