@@ -574,6 +574,10 @@ export component ModsListe {
             if m.kopf && App.zieht-sektion >= 0 && App.ziel >= 0 && App.ziel-sektion == m.sektion && m.sektion != App.zieht-sektion && m.sektion != App.zieht-sektion + 1: Rectangle { y: -1px; height: 2px; background: Stil.akzent; }
         }
         if App.mods-zahl == 0: Info { text: "Noch keine Mods. Zieh ein Zip auf das Fenster oder klick auf „Installieren …“."; }
+        HorizontalLayout {
+            height: 28px; alignment: start;
+            Verweis { text: "Mods herunterladen"; tipp: "Öffnet die Seite mit den Mods im Browser. Das Zip danach auf dieses Fenster ziehen."; geklickt => { App.oeffne-mods-seite(); } }
+        }
         if App.mods-mit-verlauf: HorizontalLayout {
             height: 26px; alignment: start; spacing: 8px;
             Verlaufszeichen { }

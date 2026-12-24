@@ -88,6 +88,9 @@ jobs:
             echo
             if [ "$(cat aus/daten_neu)" = ja ]; then echo "MiauKuhs Spieldaten (SCHICK.DAT.ndp) sind anders als in Custom. Ob die Text-Mods noch passen, ist hier nicht geprüft."; fi
           } > meldung.md
+          # Bescheide zu älteren Entwürfen und behobenen Fehlern sind damit erledigt
+          gh api "repos/$GH_REPO/issues?state=open&per_page=100" --jq '.[] | select(.user.login == "github-actions[bot]" and (.pull_request | not) and (.title | test("wartet auf die Veröffentlichung$|^Custom ließ sich nicht bauen$"))) | .number' |
+            while read -r nr; do gh issue close "$nr" --reason "not planned"; done
           gh issue create --title "$titel wartet auf die Veröffentlichung" --body-file meldung.md --assignee "$GITHUB_REPOSITORY_OWNER"
 
   fehlschlag:

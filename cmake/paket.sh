@@ -21,11 +21,12 @@ cmake/custom_quellen.sh "$custom" "$o/Quelltext"
 
 cp "$custom"/SCHICK_PORT_{ORIG,WICHTIG,ALLES}.EXE "$custom/extras.json" "$custom/STAND.txt" "$o/custom/"
 cp -r "$custom/Lizenzen" "$o/custom/"
-# Beispiel-Mods und Probenlog-Fenster genau so, wie sie im Quelltext stehen
-unzip -q "$o"/Quelltext/Schicksalsklinge_custom_*.zip 'schicksalsklinge-custom/Nativ/custom/mods/*' schicksalsklinge-custom/Nativ/Probenlog/probenlog_fenster.ps1 -d "$bau/spiel"
-cp -r "$bau/spiel/schicksalsklinge-custom/Nativ/custom/mods/." "$o/custom/mods/"
+# Anleitung für Mods und Probenlog-Fenster genau so, wie sie im Quelltext stehen. Mods selbst sind nie dabei.
+unzip -q "$o"/Quelltext/Schicksalsklinge_custom_*.zip schicksalsklinge-custom/Nativ/custom/mods/LIESMICH.txt schicksalsklinge-custom/Nativ/Probenlog/probenlog_fenster.ps1 -d "$bau/spiel"
+cp "$bau/spiel/schicksalsklinge-custom/Nativ/custom/mods/LIESMICH.txt" "$o/custom/mods/"
 cp "$bau/spiel/schicksalsklinge-custom/Nativ/Probenlog/probenlog_fenster.ps1" "$o/custom/Probenlog/"
 
+if [ -n "$(find "$o" -name mod.json)" ]; then echo "Mods gehören nicht ins Paket."; exit 1; fi
 if find "$o" | grep -iE '\.(rom|sf2|sf3|dat|gam|chr|cue|wav|ogg)$'; then echo "Das gehört nicht ins Paket."; exit 1; fi
 (cd "$o" && sha256sum Hetmann.exe custom/*.EXE | sed 's/$/\r/' > PRUEFSUMME.txt)
 
