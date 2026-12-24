@@ -103,7 +103,7 @@ struct Spiel {
 
 struct Einstellungen {
     int design = 2;                         // 0 Gemälde, 1 Drei Tafeln, 2 Heldenbrief
-    int groesse = 0;                        // Oberfläche in Prozent, 0 = passt sich dem Fenster an
+    int groesse = 100;                      // Oberfläche in Prozent, 0 = passt sich dem Fenster an
     std::string beim_oeffnen = "zuletzt";   // zuletzt oder id eines Spiels
     std::string zuletzt;
     bool schliessen = false;                // nach dem Spielstart

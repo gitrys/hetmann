@@ -689,7 +689,9 @@ void Kern::laden() {
         einst.beim_oeffnen = wort(j, "beim_oeffnen", "zuletzt");
         einst.zuletzt = wort(j, "zuletzt");
         einst.schliessen = haken(j, "nach_dem_start_schliessen");
-        einst.groesse = (int)zahl(j, "groesse"); if (einst.groesse) einst.groesse = std::clamp(einst.groesse, 50, 200);
+        // Bis 0.2.3 war 0 der Standard und hieß Automatisch. Das hat kaum jemand bewusst gewählt, deshalb gelten jetzt 100 %.
+        const int g = (int)zahl(j, "groesse");
+        einst.groesse = wort(j, "groesse") == "automatisch" ? 0 : g ? std::clamp(g, 50, 200) : 100;
         einst.breite = (int)zahl(j, "breite"); einst.hoehe = (int)zahl(j, "hoehe");
         auto alle = j.find("spiele");
         for (Spiel &s : spiele) {
@@ -722,7 +724,7 @@ void Kern::speichern() {
     j["beim_oeffnen"] = einst.beim_oeffnen;
     j["zuletzt"] = einst.zuletzt;
     j["nach_dem_start_schliessen"] = einst.schliessen;
-    j["groesse"] = einst.groesse;
+    if (einst.groesse) j["groesse"] = einst.groesse; else j["groesse"] = "automatisch";
     j["breite"] = einst.breite; j["hoehe"] = einst.hoehe;
     for (const Spiel &s : spiele) {
         json w;

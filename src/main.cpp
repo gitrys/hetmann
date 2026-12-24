@@ -173,8 +173,9 @@ private:
         std::vector<Wahl> v{wahl("Das zuletzt gespielte Spiel", kern_.einst.beim_oeffnen == "zuletzt")};
         for (auto &t : kern_.spiele) v.push_back(wahl("Immer „" + t.kurz + "“", kern_.einst.beim_oeffnen == t.id));
         beim_oeffnen_.setze(v);
-        v = {wahl("Automatisch", !kern_.einst.groesse, false, "", "Passt sich dem Fenster an. Mit Strg und + oder - geht es auch von Hand, Strg und 0 stellt zurück.")};
-        for (int g : GROESSEN) v.push_back(wahl(std::to_string(g) + " %", kern_.einst.groesse == g));
+        v.clear();
+        for (int g : GROESSEN) v.push_back(wahl(std::to_string(g) + " %", kern_.einst.groesse == g, false, "", "Geht auch mit Strg und + oder -. Strg und 0 stellt auf 100 %."));
+        v.push_back(wahl("Automatisch (experimentell)", !kern_.einst.groesse, false, "", "Schrift und Knöpfe wachsen und schrumpfen mit dem Fenster. Das ist noch nicht ausgereift."));
         groessen_.setze(v);
         nach_start_.setze({wahl("Starter offen lassen", !kern_.einst.schliessen), wahl("Starter schließen", kern_.einst.schliessen)});
 
@@ -435,7 +436,7 @@ private:
 
         app_.on_waehle_design([this](int i) { kern_.einst.design = i; geaendert(); });
         app_.on_waehle_beim_oeffnen([this](int i) { kern_.einst.beim_oeffnen = i == 0 ? "zuletzt" : kern_.spiele[i - 1].id; geaendert(); });
-        app_.on_waehle_groesse([this](int i) { waehle_groesse(i ? GROESSEN[i - 1] : 0); });
+        app_.on_waehle_groesse([this](int i) { waehle_groesse(i < (int)GROESSEN.size() ? GROESSEN[i] : 0); });
         app_.on_zoome([this](int richtung) { zoome(richtung); });
         app_.on_fenster_geaendert([this] { slint::Timer::single_shot(std::chrono::milliseconds(0), [this] { passe_groesse_an(); }); });
         app_.on_waehle_nach_start([this](int i) { kern_.einst.schliessen = i == 1; geaendert(); });
