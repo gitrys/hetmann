@@ -61,6 +61,7 @@
       "extras": [
         {
           "id": "wsad",
+          "sektion": "Bewegen",
           "art": "haken",
           "name": "WSAD zum Bewegen",
           "beschreibung": "W und S gehen vor und zurück, A und D drehen. Ohne Haken gelten nur die Pfeiltasten.",
@@ -69,6 +70,7 @@
         },
         {
           "id": "drehen",
+          "sektion": "Bewegen",
           "art": "haken",
           "name": "Flüssig drehen",
           "beschreibung": "Die Ansicht schwenkt weich, statt um 90 Grad zu springen.",

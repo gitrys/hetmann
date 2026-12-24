@@ -88,8 +88,8 @@ static bool sichere_spielstaende(const Spiel &s, const fs::path &speicher, std::
         if (!ist_ordner(von)) continue;
         fs::directory_iterator i(von, ec), ende;
         for (; !ec && i != ende; i.increment(ec)) {
-            const std::string e = endung(i->path());        // .MOD: was sich Lua-Skripte zu einem Spielstand merken
-            if (e != ".GAM" && e != ".NAM" && e != ".CHR" && e != ".MOD") continue;
+            const std::string e = endung(i->path());        // .MOD: was sich Lua-Skripte zu einem Spielstand merken, .JRN: das Journal
+            if (e != ".GAM" && e != ".NAM" && e != ".CHR" && e != ".MOD" && e != ".JRN") continue;
             if (!kopiere(i->path(), ziel / unter / i->path().filename())) return false;
         }
         if (ec) return false;

@@ -15,12 +15,13 @@ enum Startart { Nativ, Custom, DOSBox, Browser, Remaster };   // Nativ = MiauKuh
  *            stehen sie stattdessen als "arten": [{"endung": "dat", "enthaelt": "..."}, ...]
  * Ein haken kann mit "datei" etwas verlangen, das der Spieler selbst mitbringt: ein Objekt mit denselben Feldern wie
  * ein pfad-Extra und einem "hinweis", was gesucht ist. Bis es passt, bleibt der Haken grau, danach bekommt das Spiel beide Schalter.
+ * "sektion" ist die Überschrift, unter der das Extra in der Liste steht. Die Reihenfolge ist die der Datei.
  * Einträge unter "extras" in spiele.json gehören fest zum Spiel und dürfen auch andere Schalter setzen. */
 struct Extra {
     enum Art { Haken, Auswahl, Pfad } art = Haken;
     struct Wert { std::string wert, name, braucht; };
     struct Datei { std::string name; long groesse = 0; };   // 0 = beliebig
-    std::string id, spiel, name, beschreibung, schalter, standardpfad;
+    std::string id, spiel, name, beschreibung, sektion, schalter, standardpfad;
     std::string standard;                                   // Wert ohne eigene Wahl
     struct Sorte { std::string endung, enthaelt; };
     std::vector<Sorte> arten;                                // erlaubte Dateien, leer: ein Ordner
@@ -38,6 +39,7 @@ struct Extra {
 struct Mod {
     std::string id, name, version, autor, beschreibung;
     std::vector<std::string> braucht, passt_nicht_zu;
+    std::vector<std::string> braucht_extra;     // ids aus extras.json
     system_::Umgebung schalter;
     std::set<std::string> dateien;      // "COMPASS"
     std::set<std::string> einzeln;      // "TEXT.LTX Nr. 5", "DSA_EXTRA_..."
@@ -82,6 +84,7 @@ struct Wahl_ {
     std::string cue;
     bool intro = true, probenlog = false;
     std::map<std::string, std::string> extras;              // nur Abweichungen vom Standard
+    std::set<std::string> extras_zu;                        // zugeklappte Sektionen der Extras
     Modliste mods;                                          // die obere gewinnt, über alle Sektionen hinweg
     std::vector<Sektion> sektionen;
     std::vector<Profil> profile;                            // immer mindestens eins
@@ -190,6 +193,7 @@ void schalte_mod(Wahl_ &w, const std::string &id, bool an); // im gewählten Pro
 void nimm_profil(Wahl_ &w, size_t i);
 void neues_profil(Wahl_ &w);                                // Kopie des gewählten, ist danach gewählt
 void loesche_profil(Wahl_ &w, size_t i);                    // das letzte bleibt
+std::vector<const Extra *> mod_extras_aus(const Spiel &s, const std::string &id);   // braucht sie, ließen sich einschalten
 std::string mod_konflikte(const Spiel &s, const std::string &id);
-enum class ModStand { Ruhig, Ueberstimmt, Gesperrt };
+enum class ModStand { Ruhig, Ueberstimmt, Gesperrt, ExtraAus };   // ExtraAus: ein Klick auf das fehlende Extra genügt
 std::string mod_status(const Spiel &s, const std::string &id, ModStand &stand);
