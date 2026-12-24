@@ -126,6 +126,7 @@ static fs::path voll(const std::string &p) {
 static bool lies_extra(const json &j, bool fest, Extra &x) {
     if (!j.is_object()) return false;
     x.id = wort(j, "id"); x.spiel = wort(j, "spiel"); x.name = wort(j, "name"); x.beschreibung = wort(j, "beschreibung");
+    x.sektion = wort(j, "sektion");
     x.schalter = wort(j, "schalter"); x.standardpfad = wort(j, "standardpfad");
     if (auto a = j.find("arten"); a != j.end() && a->is_array()) {
         for (auto &o : *a) if (o.is_object() && !wort(o, "endung").empty()) x.arten.push_back({wort(o, "endung"), wort(o, "enthaelt")});
@@ -311,7 +312,7 @@ static bool lies_mod(const fs::path &ordner, Mod &m) {
     json j = lies_json(ordner / "mod.json");
     if (!j.is_object()) return false;
     m.name = wort(j, "name"); m.version = wort(j, "version"); m.autor = wort(j, "autor"); m.beschreibung = wort(j, "beschreibung");
-    m.braucht = liste(j, "braucht"); m.passt_nicht_zu = liste(j, "passt_nicht_zu");
+    m.braucht = liste(j, "braucht"); m.passt_nicht_zu = liste(j, "passt_nicht_zu"); m.braucht_extra = liste(j, "braucht_extra");
     if (auto s = j.find("schalter"); s != j.end() && s->is_object())
         for (auto &[k, v] : s->items()) {
             // Wie bei den Extras: eine Mod darf keine anderen Einstellungen überschreiben
@@ -402,7 +403,8 @@ static std::string mod_name(const Spiel &s, const std::string &id) {
 
 static bool enthaelt(const std::vector<std::string> &v, const std::string &x) { return std::find(v.begin(), v.end(), x) != v.end(); }
 
-bool mod_erlaubt(const Spiel &s, const std::string &id, std::string &grund) {
+// Was sie von anderen Mods verlangt
+static bool mods_passen(const Spiel &s, const std::string &id, std::string &grund) {
     const Mod &m = s.mods.at(id);
     for (auto &b : m.braucht) if (!mod_an(s, b)) {
         grund = "Braucht " + mod_name(s, b) + (s.mods.count(b) ? ", die Mod ist aus" : ", die Mod fehlt");
@@ -414,6 +416,38 @@ bool mod_erlaubt(const Spiel &s, const std::string &id, std::string &grund) {
             return false;
         }
     return true;
+}
+
+// Was sie von den Extras verlangt. einschalten: es fehlen nur Haken, und zwar diese
+static bool extras_passen(const Spiel &s, const std::string &id, std::string &grund, std::vector<const Extra *> &einschalten) {
+    einschalten.clear();
+    for (auto &b : s.mods.at(id).braucht_extra) {
+        const Extra *x = s.extra(b);
+        if (x && extra_an(s, *x)) continue;
+        std::string warum;
+        if (!x || x->art != Extra::Haken || (!x->fest && !s.koennen.extras.count(x->schalter))) grund = "Braucht ein Extra, das diese Custom-Fassung nicht hat";
+        else {
+            if (!extra_gilt(s, *x)) warum = ", das gibt es hier nicht";
+            else if (!extra_bereit(s, *x)) warum = ", dem fehlt noch eine Datei";
+            grund = "Braucht das Extra „" + x->name + "“" + warum;
+            if (warum.empty()) { einschalten.push_back(x); continue; }
+        }
+        einschalten.clear();
+        return false;
+    }
+    return einschalten.empty();
+}
+
+bool mod_erlaubt(const Spiel &s, const std::string &id, std::string &grund) {
+    std::vector<const Extra *> x;
+    return mods_passen(s, id, grund) && extras_passen(s, id, grund, x);
+}
+
+std::vector<const Extra *> mod_extras_aus(const Spiel &s, const std::string &id) {
+    std::string grund;
+    std::vector<const Extra *> x;
+    if (mods_passen(s, id, grund)) extras_passen(s, id, grund, x);
+    return x;
 }
 
 std::vector<std::string> mods_reihenfolge(const Spiel &s) {
@@ -461,7 +495,7 @@ std::string mod_konflikte(const Spiel &s, const std::string &id) {
 
 std::string mod_status(const Spiel &s, const std::string &id, ModStand &stand) {
     std::string grund, gewinnt;
-    stand = ModStand::Gesperrt;
+    stand = mod_extras_aus(s, id).empty() ? ModStand::Gesperrt : ModStand::ExtraAus;
     if (!mod_erlaubt(s, id, grund)) return grund;
     stand = ModStand::Ruhig;
     if (!mod_an(s, id)) return "";
@@ -764,6 +798,7 @@ void Kern::laden() {
             for (auto &m : liste(w, "gesichert")) s.wahl.gesichert.insert(m);
             if (s.wahl.art == Custom && !s.hat_custom()) s.wahl.art = Nativ;
             if (auto x = w.find("extras"); x != w.end() && x->is_object()) for (auto &[n, v] : x->items()) if (v.is_string()) s.wahl.extras[n] = v.get<std::string>();
+            for (auto &n : liste(w, "extras_zu")) s.wahl.extras_zu.insert(n);
             if (auto m = w.find("mods"); m != w.end() && m->is_array())
                 for (auto &e : *m) if (e.is_object() && mod_id_ok(wort(e, "id"))) s.wahl.mods.push_back({wort(e, "id"), haken(e, "an")});
             if (auto x = w.find("sektionen"); x != w.end() && x->is_array())
@@ -791,6 +826,7 @@ void Kern::speichern() {
         w["gesichert"] = s.wahl.gesichert;
         w["extras"] = json::object();
         for (auto &[n, v] : s.wahl.extras) w["extras"][n] = v;
+        w["extras_zu"] = s.wahl.extras_zu;
         w["mods"] = json::array();
         for (auto &[id, an] : s.wahl.mods) w["mods"].push_back({{"id", id}, {"an", an}});
         w["sektionen"] = json::array();

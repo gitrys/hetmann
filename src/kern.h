@@ -15,12 +15,13 @@ enum Startart { Nativ, Custom, DOSBox, Browser, Remaster };   // Nativ = MiauKuh
  *            stehen sie stattdessen als "arten": [{"endung": "dat", "enthaelt": "..."}, ...]
  * Ein haken kann mit "datei" etwas verlangen, das der Spieler selbst mitbringt: ein Objekt mit denselben Feldern wie
  * ein pfad-Extra und einem "hinweis", was gesucht ist. Bis es passt, bleibt der Haken grau, danach bekommt das Spiel beide Schalter.
+ * "sektion" ist die Überschrift, unter der das Extra in der Liste steht. Die Reihenfolge ist die der Datei.
  * Einträge unter "extras" in spiele.json gehören fest zum Spiel und dürfen auch andere Schalter setzen. */
 struct Extra {
     enum Art { Haken, Auswahl, Pfad } art = Haken;
     struct Wert { std::string wert, name, braucht; };
     struct Datei { std::string name; long groesse = 0; };   // 0 = beliebig
-    std::string id, spiel, name, beschreibung, schalter, standardpfad;
+    std::string id, spiel, name, beschreibung, sektion, schalter, standardpfad;
     std::string standard;                                   // Wert ohne eigene Wahl
     struct Sorte { std::string endung, enthaelt; };
     std::vector<Sorte> arten;                                // erlaubte Dateien, leer: ein Ordner
@@ -38,6 +39,7 @@ struct Extra {
 struct Mod {
     std::string id, name, version, autor, beschreibung;
     std::vector<std::string> braucht, passt_nicht_zu;
+    std::vector<std::string> braucht_extra;     // ids aus extras.json
     system_::Umgebung schalter;
     std::set<std::string> dateien;      // "COMPASS"
     std::set<std::string> einzeln;      // "TEXT.LTX Nr. 5", "DSA_EXTRA_..."
@@ -76,6 +78,7 @@ struct Wahl_ {
     std::string cue;
     bool intro = true, probenlog = false;
     std::map<std::string, std::string> extras;              // nur Abweichungen vom Standard
+    std::set<std::string> extras_zu;                        // zugeklappte Sektionen der Extras
     Modliste mods;                                          // die obere gewinnt, über alle Sektionen hinweg
     std::vector<Sektion> sektionen;
     std::string spielordner, programmordner, customordner;  // von Hand gewählt, sonst leer
@@ -176,6 +179,7 @@ bool mod_erlaubt(const Spiel &s, const std::string &id, std::string &grund);
 std::vector<std::string> mods_reihenfolge(const Spiel &s);  // unterste zuerst, im Spiel gewinnt die spätere
 std::vector<Modliste> mods_je_sektion(const Wahl_ &w);      // zuletzt die ohne Sektion
 void setze_mods(Wahl_ &w, const std::vector<Modliste> &je_sektion);
+std::vector<const Extra *> mod_extras_aus(const Spiel &s, const std::string &id);   // braucht sie, ließen sich einschalten
 std::string mod_konflikte(const Spiel &s, const std::string &id);
-enum class ModStand { Ruhig, Ueberstimmt, Gesperrt };
+enum class ModStand { Ruhig, Ueberstimmt, Gesperrt, ExtraAus };   // ExtraAus: ein Klick auf das fehlende Extra genügt
 std::string mod_status(const Spiel &s, const std::string &id, ModStand &stand);

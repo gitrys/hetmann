@@ -331,53 +331,86 @@ private:
         return s.custom_gilt() ? "Die gefundene Custom-Fassung kennt das nicht." : "Gibt es nur bei Custom.";
     }
 
+    // Was in der Liste steht, geordnet nach dem Feld "sektion" in der Reihenfolge der extras.json. Ohne Sektion kommt zuletzt.
+    static std::vector<std::pair<std::string, std::vector<const Extra *>>> extras_je_sektion(const Spiel &s) {
+        std::vector<std::pair<std::string, std::vector<const Extra *>>> r;
+        for (auto &x : s.extras) {
+            if (x.gehoert_zu_haken || (s.hat_klang() && KLANG_EXTRAS.count(x.id))) continue;
+            auto i = std::find_if(r.begin(), r.end(), [&](auto &t) { return t.first == x.sektion; });
+            if (i == r.end()) i = r.insert(r.end(), {x.sektion, {}});
+            i->second.push_back(&x);
+        }
+        std::stable_partition(r.begin(), r.end(), [](auto &t) { return !t.first.empty(); });
+        return r;
+    }
+
     void zeige_extras(const Spiel &s) {
         extras_.clear();
         std::vector<ExtraZeile> zeilen;
-        int an = 0, haken = 0, offen = 0;
-        for (auto &x : s.extras) {
-            if (x.gehoert_zu_haken || (s.hat_klang() && KLANG_EXTRAS.count(x.id))) continue;
-            ExtraZeile z{};
-            z.name = SharedString(x.name);
-            z.info = SharedString(x.beschreibung + (x.aendert_spielverlauf ? "\nÄndert den Spielverlauf. Vor dem ersten Start damit legt der Starter eine Sicherung deiner Spielstände an." : ""));
-            z.haken = x.art == Extra::Haken;
-            z.auswahl = x.art == Extra::Auswahl;
-            z.pfad = x.art == Extra::Pfad;
-            z.aus = !extra_gilt(s, x);
-            const std::string wert = extra_wert(s, x);
-            z.an = extra_an(s, x);
-            if (const Extra *d = x.datei.empty() ? nullptr : s.extra(x.datei)) {
-                bool ok = extra_pfad_ok(s, *d), eigener = s.wahl.extras.count(d->id);
-                z.hat_datei = true;
-                z.datei_fehlt = !ok;
-                z.datei.wert = SharedString(ok || eigener ? text(extra_pfad(s, *d)) : "Noch nicht gewählt");
-                z.datei.knopf = ok && eigener ? "Entfernen" : ok ? "Ändern …" : "Wählen …";
-                z.datei.aus = z.aus;
-                z.hinweis = SharedString(d->hinweis.empty() ? "Dafür brauchst du: " + d->name + "." : d->hinweis);
+        int an = 0, haken = 0;
+        bool alle_offen = true;
+        const auto je_sektion = extras_je_sektion(s);
+        for (auto &[sektion, extras] : je_sektion) {
+            const bool zu = je_sektion.size() > 1 && s.wahl.extras_zu.count(sektion);
+            const size_t kopf = zeilen.size();
+            int sektion_an = 0, sektion_haken = 0;
+            if (je_sektion.size() > 1) {
+                ExtraZeile k{};
+                k.kopf = true;
+                k.name = SharedString(sektion.empty() ? "Weitere" : sektion);
+                k.offen = !zu;
+                extras_.push_back(sektion);
+                zeilen.push_back(k);
+                alle_offen = alle_offen && !zu;
             }
-            z.offen = offen_.count("x:" + x.id);
-            // Aufgeklappt steht alles schon da
-            if (!z.offen) z.tipp = SharedString(x.beschreibung + (z.aus ? "\n" + warum_aus(s, x) : z.datei_fehlt ? "\nDafür fehlt noch eine Datei. Klapp den Eintrag auf, um sie zu wählen." : ""));
-            std::vector<Wahl> werte;
-            for (auto &w : x.werte) werte.push_back(wahl(w.name, w.wert == wert, z.aus || !wert_verfuegbar(s, w)));
-            auto alt = extra_zeilen_.modell->row_data(zeilen.size());
-            if (alt && alt->werte && gleich(*alt->werte, werte)) z.werte = alt->werte;
-            else z.werte = std::make_shared<slint::VectorModel<Wahl>>(werte);
-            if (z.pfad) {
-                bool ok = extra_pfad_ok(s, x), eigener = s.wahl.extras.count(x.id);
-                z.wert = SharedString(ok || eigener ? text(extra_pfad(s, x)) : "Noch nicht gewählt");
-                z.knopf = eigener ? "Entfernen" : "Wählen …";
+            for (auto *p : extras) {
+                const Extra &x = *p;
+                ExtraZeile z{};
+                z.name = SharedString(x.name);
+                z.info = SharedString(x.beschreibung + (x.aendert_spielverlauf ? "\nÄndert den Spielverlauf. Vor dem ersten Start damit legt der Starter eine Sicherung deiner Spielstände an." : ""));
+                z.haken = x.art == Extra::Haken;
+                z.auswahl = x.art == Extra::Auswahl;
+                z.pfad = x.art == Extra::Pfad;
+                z.aus = !extra_gilt(s, x);
+                const std::string wert = extra_wert(s, x);
+                z.an = extra_an(s, x);
+                if (const Extra *d = x.datei.empty() ? nullptr : s.extra(x.datei)) {
+                    bool ok = extra_pfad_ok(s, *d), eigener = s.wahl.extras.count(d->id);
+                    z.hat_datei = true;
+                    z.datei_fehlt = !ok;
+                    z.datei.wert = SharedString(ok || eigener ? text(extra_pfad(s, *d)) : "Noch nicht gewählt");
+                    z.datei.knopf = ok && eigener ? "Entfernen" : ok ? "Ändern …" : "Wählen …";
+                    z.datei.aus = z.aus;
+                    z.hinweis = SharedString(d->hinweis.empty() ? "Dafür brauchst du: " + d->name + "." : d->hinweis);
+                }
+                z.offen = offen_.count("x:" + x.id);
+                // Aufgeklappt steht alles schon da
+                if (!z.offen) z.tipp = SharedString(x.beschreibung + (z.aus ? "\n" + warum_aus(s, x) : z.datei_fehlt ? "\nDafür fehlt noch eine Datei. Klapp den Eintrag auf, um sie zu wählen." : ""));
+                std::vector<Wahl> werte;
+                for (auto &w : x.werte) werte.push_back(wahl(w.name, w.wert == wert, z.aus || !wert_verfuegbar(s, w)));
+                auto alt = extra_zeilen_.modell->row_data(zeilen.size());
+                if (alt && alt->werte && gleich(*alt->werte, werte)) z.werte = alt->werte;
+                else z.werte = std::make_shared<slint::VectorModel<Wahl>>(werte);
+                if (z.pfad) {
+                    bool ok = extra_pfad_ok(s, x), eigener = s.wahl.extras.count(x.id);
+                    z.wert = SharedString(ok || eigener ? text(extra_pfad(s, x)) : "Noch nicht gewählt");
+                    z.knopf = eigener ? "Entfernen" : "Wählen …";
+                }
+                sektion_an += z.an;
+                sektion_haken += z.haken;
+                alle_offen = alle_offen && z.offen;
+                if (zu) continue;
+                extras_.push_back(x.id);
+                zeilen.push_back(z);
             }
-            an += z.an;
-            haken += z.haken;
-            offen += z.offen;
-            extras_.push_back(x.id);
-            zeilen.push_back(z);
+            if (je_sektion.size() > 1 && sektion_haken) zeilen[kopf].zahl = SharedString(std::to_string(sektion_an) + " von " + std::to_string(sektion_haken));
+            an += sektion_an;
+            haken += sektion_haken;
         }
         extra_zeilen_.setze(zeilen);
         app_.set_extras_an(an);
         app_.set_extras_haken(haken);
-        app_.set_extras_alle_offen(!zeilen.empty() && offen == (int)zeilen.size());
+        app_.set_extras_alle_offen(!zeilen.empty() && alle_offen);
     }
 
     void zeige_mods(const Spiel &s) {
@@ -412,18 +445,20 @@ private:
                 const bool gilt = mod_gilt(s, m);
                 if (!aus && !gilt) status = "Skripte laufen nicht in der Grundversion Original";
                 z.status = SharedString(aus ? "" : status);
-                z.hat_status = m.skript || !z.konflikte.empty() || !m.braucht.empty();
+                z.hat_status = m.skript || !z.konflikte.empty() || !m.braucht.empty() || !m.braucht_extra.empty();
+                z.braucht_extra = !m.braucht_extra.empty();
+                z.extra_aus = !aus && gewaehlt && gilt && stand == ModStand::ExtraAus;
                 z.warnung = !aus && gewaehlt && (!gilt || stand != ModStand::Ruhig);
                 z.verlauf = mod_aendert_verlauf(s, m);
                 z.aus = !gilt || (stand == ModStand::Gesperrt && !gewaehlt);
                 z.an = gewaehlt && gilt;
                 z.offen = offen_.count("m:" + id);
-                if (!z.offen) z.tipp = SharedString(m.beschreibung + (z.verlauf ? "\nÄndert den Spielverlauf." : "") + (aus ? "\nMods gibt es nur bei Custom." : ""));
+                if (!z.offen) z.tipp = SharedString(m.beschreibung + (z.verlauf ? "\nÄndert den Spielverlauf." : "") + (aus ? "\nMods gibt es nur bei Custom." : stand == ModStand::ExtraAus ? "\n" + status + "." : ""));
                 z.liste = !m.liste.empty();
                 z.nr = nr;
                 z.sektion = (int)t;
                 ++nr;
-                an += gilt && gewaehlt && stand != ModStand::Gesperrt;
+                an += gilt && gewaehlt && stand != ModStand::Gesperrt && stand != ModStand::ExtraAus;
                 if (!zu) zeilen.push_back(z);
             }
         }
@@ -528,6 +563,11 @@ private:
             if (waehle_pfad(s, *s.extra(s.extra(extras_[i])->datei))) geaendert();
         });
         app_.on_klappe_extra([this](int i) { klappe("x:" + extras_[i]); });
+        app_.on_klappe_extra_sektion([this](int i) {
+            auto &zu = spiel().wahl.extras_zu;
+            if (!zu.erase(extras_[i])) zu.insert(extras_[i]);
+            geaendert();
+        });
         app_.on_waehle_extra_wert([this](int i, int j) {
             const Extra &x = *spiel().extra(extras_[i]);
             setze_extra(spiel(), x, x.werte[j].wert);
@@ -535,11 +575,19 @@ private:
         });
         app_.on_klappe_alle_extras([this] {
             bool zu = app_.get_extras_alle_offen();
-            for (auto &id : extras_) { if (zu) offen_.erase("x:" + id); else offen_.insert("x:" + id); }
-            zeige();
+            for (auto &[sektion, extras] : extras_je_sektion(spiel()))
+                for (auto *x : extras) { if (zu) offen_.erase("x:" + x->id); else offen_.insert("x:" + x->id); }
+            // Beim Zuklappen bleiben die Sektionen offen, die Übersicht soll nicht mit verschwinden
+            if (!zu) spiel().wahl.extras_zu.clear();
+            geaendert();
         });
 
         app_.on_klick_mod([this](int i) { spiel().wahl.mods[i].second ^= true; geaendert(); });
+        app_.on_mod_extra_an([this](int i) {
+            Spiel &s = spiel();
+            for (auto *x : mod_extras_aus(s, s.wahl.mods[i].first)) setze_extra(s, *x, "1");
+            geaendert();
+        });
         app_.on_klappe_mod([this](int i) { klappe("m:" + spiel().wahl.mods[i].first); });
         app_.on_schiebe_mod([this](int i, int um) {
             // Am Rand einer Sektion geht es in die nächste

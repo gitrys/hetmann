@@ -326,11 +326,34 @@ export component KlangListe {
     }
 }
 
+// Pfeil, Name und Zahl einer Sektion, gleich bei Extras und Mods
+component Sektionstitel inherits HorizontalLayout {
+    in property <string> name;
+    in property <string> zahl;
+    in property <bool> offen;
+    in property <bool> eigene: true;            // lässt sich zuklappen
+    spacing: 6px;
+    HorizontalLayout {
+        width: Stil.einzug - 6px;
+        VerticalLayout { alignment: center; if root.eigene: Pfeil { drehung: root.offen ? 0deg : -90deg; } }
+    }
+    T { text: root.name; color: root.eigene ? Stil.tinte : Stil.matt; font-weight: Stil.fett; horizontal-stretch: 1; overflow: elide; min-width: 40px; }
+    T { text: root.zahl; color: Stil.matt; font-size: Stil.klein; }
+}
+
 export component ExtrasListe {
+    property <length> einrueckung: App.extras.length > 0 && App.extras[0].kopf ? 16px : 0px;     // nur wenn es Sektionen gibt
     VerticalLayout {
         for e[i] in App.extras: VerticalLayout {
             property <color> farbe: Stil.farbe-von(e.an || !e.haken, e.aus || e.datei-fehlt);
-            HorizontalLayout {
+            padding-left: e.kopf ? 0px : root.einrueckung;
+            if e.kopf: Klick {
+                height: Stil.zeile;
+                name: "Sektion " + e.name; tipp: e.offen ? "Zuklappen" : "Aufklappen";
+                geklickt => { App.klappe-extra-sektion(i); }
+                Sektionstitel { name: e.name; zahl: e.zahl; offen: e.offen; }
+            }
+            if !e.kopf: HorizontalLayout {
                 height: Stil.zeile;
                 if e.haken: Klick {
                     width: Stil.einzug;
@@ -348,7 +371,7 @@ export component ExtrasListe {
                     }
                 }
             }
-            if e.offen: VerticalLayout {
+            if e.offen && !e.kopf: VerticalLayout {
                 padding-left: e.haken ? Stil.einzug : 0px; padding-bottom: 10px;
                 Info { text: e.info; }
                 if e.hat-datei: VerticalLayout {
@@ -403,15 +426,7 @@ component Sektionskopf inherits HorizontalLayout {
             App.zieht-sektion = -1;
         }
         geschoben(um) => { App.lege-sektion(m.nr, um < 0 ? m.nr - 1 : m.nr + 2); }
-        HorizontalLayout {
-            spacing: 6px;
-            HorizontalLayout {
-                width: Stil.einzug - 6px;
-                VerticalLayout { alignment: center; if root.eigene: Pfeil { drehung: m.offen ? 0deg : -90deg; } }
-            }
-            T { text: m.name; color: root.eigene ? Stil.tinte : Stil.matt; font-weight: Stil.fett; horizontal-stretch: 1; overflow: elide; min-width: 40px; }
-            T { text: m.zahl; color: Stil.matt; font-size: Stil.klein; }
-        }
+        Sektionstitel { name: m.name; zahl: m.zahl; offen: m.offen; eigene: root.eigene; }
     }
     if root.benennt: HorizontalLayout {
         padding-left: Stil.einzug;
@@ -452,6 +467,7 @@ component Modkopf inherits HorizontalLayout {
         Marke { x: 0px; an: m.an; aus: m.aus; farbe: Stil.farbe-von(m.an, m.aus); }
     }
     Klick {
+        horizontal-stretch: 1;
         name: m.name + (m.verlauf ? ", ändert den Spielverlauf" : "") + ", Erklärung"; tipp: m.tipp;
         geklickt => { App.klappe-mod(m.nr); }
         ziehbar: true;
@@ -464,9 +480,16 @@ component Modkopf inherits HorizontalLayout {
         HorizontalLayout {
             spacing: 4px;
             T { text: m.name; color: Stil.farbe-von(m.an, m.aus); horizontal-stretch: 1; overflow: elide; min-width: 40px; }
+            // Der Platz für den Knopf ist immer frei, damit der Name nicht kürzer wird, wenn er erscheint. Er steht statt des Ausrufezeichens.
+            if m.braucht-extra: Rectangle {
+                width: breite.preferred-width;
+                breite := T { visible: false; text: "Extra anschalten"; font-size: Stil.klein; }
+                if m.extra-aus: Verweis { width: 100%; text: breite.text; farbe: Stil.warnung; geklickt => { App.mod-extra-an(m.nr); } }
+                if m.warnung && !m.extra-aus && !m.verlauf: T { x: parent.width - 14px; width: 14px; horizontal-alignment: center; text: "!"; color: Stil.warnung; font-weight: Stil.fett; }
+            }
             // Eine Stelle für beides, damit der Name Platz hat. Mit Warnung ist der Würfel gefärbt.
             if m.verlauf: Verlaufszeichen { farbe: m.warnung ? Stil.warnung : m.aus ? Stil.aus : Stil.matt; }
-            if !m.verlauf: T { width: 14px; horizontal-alignment: center; text: m.warnung ? "!" : ""; color: Stil.warnung; font-weight: Stil.fett; }
+            if !m.verlauf && !m.braucht-extra: T { width: 14px; horizontal-alignment: center; text: m.warnung ? "!" : ""; color: Stil.warnung; font-weight: Stil.fett; }
             VerticalLayout { alignment: center; Pfeil { offen: m.offen; } }
         }
     }
