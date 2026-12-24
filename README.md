@@ -41,7 +41,7 @@ DOSBox und Browser sind noch nicht getestet, „Remaster“ ist nur ein Platzhal
 - Nativ und Custom teilen sich die Spielstände von Teil 1, oder jede Fassung hat ihre eigenen (Zahnrad). Sie liegen neben `Hetmann.exe` in `Spielstaende/Gemeinsam`
   oder in `Spielstaende/Nativ` und `Spielstaende/Custom`. Ein neuer Ordner bekommt eine Kopie der bisherigen Spielstände. Umschalten löscht, überschreibt und mischt nichts
 - Beim Öffnen sieht er auf GitHub nach, ob es eine neue Fassung von Hetmann oder Custom gibt, und spielt sie auf Wunsch ein. Er lädt nur aus diesem
-  Projekt und prüft die Prüfsumme. Die bisherige Fassung bleibt liegen, Spielstände, eigene Mods und SoundFonts fasst er nicht an. Abschalten geht über das Zahnrad.
+  Projekt und prüft die Prüfsumme. Die bisherige Fassung bleibt liegen, Spielstände, Mods und SoundFonts fasst er nicht an. Abschalten geht über das Zahnrad.
   MiauKuhs Programme aktualisiert er nicht
 - „Verknüpfung anlegen“ legt ein Symbol auf den Desktop, das ein Spiel sofort startet, immer mit den zuletzt gewählten Einstellungen. Dahinter steckt
   `Hetmann.exe --starten schicksalsklinge` (ebenso `sternenschweif` und `riva`). Geht etwas schief, öffnet sich das Fenster und sagt, was fehlt
@@ -54,7 +54,10 @@ als Original, Wichtige Fixes und Alle Fixes. Für Nativ braucht man sie nicht, d
 Der Quelltext steht im Branch [`custom` von gitrys/schicksalsklinge](https://github.com/gitrys/schicksalsklinge/tree/custom).
 
 Hetmann findet den Ordner neben `Hetmann.exe` oder eine Ebene höher. Was die Programme können, liest er aus einem Kennzeichen in der EXE.
-Alles andere ist grau. Eigene Mods kommen nach `custom/mods`, die Anleitung liegt dort.
+Alles andere ist grau.
+
+**Mods** sind nicht dabei. Es gibt sie einzeln zum Herunterladen im Ordner [`mods`](mods), jede als Zip, das man auf das Fenster von Hetmann zieht.
+Selbst gebaute Mods kommen nach `custom/mods`, die Anleitung liegt dort. Updates von Hetmann und Custom fassen Mods nicht an.
 
 **SoundFont** (nicht dabei): eine `.sf2`-Datei besorgen, zum Beispiel [GeneralUser GS](https://www.schristiancollins.com/generaluser).
 Unter „Alle Einstellungen“ bei „Klang“ auf „Datei fehlt“ und dann auf „Wählen …“ klicken, oder sie als `custom/GeneralUser-GS.sf2` ablegen.

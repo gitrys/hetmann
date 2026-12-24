@@ -126,9 +126,10 @@ struct Zip {
 }
 
 // Nur, was zu Custom gehört. SoundFonts, ROMs, Spielstände und alles Eigene heißt anders und bleibt so unberührt.
+// Mods gehören nie dazu, die installiert und entfernt jeder selbst. In mods liegt aus dem Paket nur die Anleitung.
 static bool gehoert_zu_custom(const std::string &name) {
-    static const std::regex oben(R"(SCHICK_PORT(_(ORIG|WICHTIG|ALLES))?\.EXE|SCHICK\.DAT\.ndp|extras\.json|STAND\.txt)"),
-        darunter(R"((mods|Lizenzen|Probenlog)(/[^/\\:*?"<>|\x00-\x1f]*[^/\\:*?"<>|\x00-\x1f. ])+)");
+    static const std::regex oben(R"(SCHICK_PORT(_(ORIG|WICHTIG|ALLES))?\.EXE|SCHICK\.DAT\.ndp|extras\.json|STAND\.txt|mods/LIESMICH\.txt)"),
+        darunter(R"((Lizenzen|Probenlog)(/[^/\\:*?"<>|\x00-\x1f]*[^/\\:*?"<>|\x00-\x1f. ])+)");
     return std::regex_match(name, oben) || std::regex_match(name, darunter);
 }
 
@@ -148,24 +149,10 @@ fs::path vorherige_custom(const fs::path &custom) { return custom / "Vorherige_F
 
 static std::string tausche_custom(Zip &z, const fs::path &custom) {
     const std::string schreibfehler = "In den Ordner von Custom lässt sich nichts schreiben. Es ist alles beim Alten.\n" + text(custom);
-    std::set<std::string> mods_neu;                     // Ordner in mods, die das Paket mitbringt
-    for (auto &[name, e] : z.dateien) {
+    for (auto &[name, e] : z.dateien)
         if (!gehoert_zu_custom(name)) return "Das Paket enthält eine Datei, die dort nicht hingehört: " + name;
-        if (size_t i = name.find('/', 5); name.compare(0, 5, "mods/") == 0 && i != std::string::npos) mods_neu.insert(name.substr(0, i));
-    }
     for (auto n : {"SCHICK_PORT_ORIG.EXE", "SCHICK_PORT_WICHTIG.EXE", "SCHICK_PORT_ALLES.EXE", "extras.json", "STAND.txt"})
         if (!z.dateien.count(n)) return std::string("Im Paket fehlt „") + n + "“.";
-
-    // Mods aus dem letzten Paket: Was jemand entfernt hat, kommt nicht wieder. Was das neue nicht mehr mitbringt, geht.
-    const json zuletzt = json::parse(lies(custom / "paket.json"), nullptr, false);
-    std::set<std::string> weg, entfallen;
-    if (zuletzt.is_object() && zuletzt.contains("mods") && zuletzt["mods"].is_array())
-        for (auto &m : zuletzt["mods"]) {
-            const std::string n = m.is_string() ? m.get<std::string>() : "";
-            if (n.compare(0, 5, "mods/") != 0 || !mod_id_ok(n.substr(5))) continue;
-            if (!ist_ordner(custom / pfad(n))) weg.insert(n);
-            else if (!mods_neu.count(n)) entfallen.insert(n);
-        }
 
     // Erst alles daneben auspacken, dann nur noch umbenennen
     std::error_code ec;
@@ -178,17 +165,10 @@ static std::string tausche_custom(Zip &z, const fs::path &custom) {
         fs::create_directories((neu / pfad(name)).parent_path(), ec);
         if (!schreibe(neu / pfad(name), inhalt)) { fs::remove_all(neu, ec); return schreibfehler; }
     }
-    json merker;
-    merker["mods"] = mods_neu;
-    schreibe(neu / "paket.json", merker.dump(2) + "\n");
 
-    // Mods als ganze Ordner, sonst blieben Reste der alten liegen
-    std::vector<std::string> tauschen{"paket.json"};
-    for (auto &[name, e] : z.dateien) if (name.find('/') == std::string::npos) tauschen.push_back(name);
+    std::vector<std::string> tauschen;
+    for (auto &[name, e] : z.dateien) if (name.find('/') == std::string::npos || name.compare(0, 5, "mods/") == 0) tauschen.push_back(name);
     for (auto o : {"Lizenzen", "Probenlog"}) if (ist_ordner(neu / o)) tauschen.push_back(o);
-    for (auto &m : mods_neu) if (!weg.count(m)) tauschen.push_back(m);
-    tauschen.insert(tauschen.end(), entfallen.begin(), entfallen.end());
-    for (auto &[name, e] : z.dateien) if (name.compare(0, 5, "mods/") == 0 && name.find('/', 5) == std::string::npos) tauschen.push_back(name);
 
     const fs::path aelter = custom / ".vorher";         // bis alles geklappt hat, bleibt auch die vorletzte
     fs::remove_all(aelter, ec);
@@ -199,7 +179,7 @@ static std::string tausche_custom(Zip &z, const fs::path &custom) {
         const fs::path da = custom / pfad(n);
         const bool gab_es = fs::exists(da, ec);
         if (gab_es && !verschiebe(da, alt / pfad(n))) { gut = false; break; }
-        if (!entfallen.count(n) && !verschiebe(neu / pfad(n), da)) { if (gab_es) verschiebe(alt / pfad(n), da); gut = false; break; }
+        if (!verschiebe(neu / pfad(n), da)) { if (gab_es) verschiebe(alt / pfad(n), da); gut = false; break; }
         erledigt.push_back(n);
     }
     if (!gut) {

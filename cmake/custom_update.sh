@@ -35,6 +35,7 @@ grep -q "\"fanpatch\":\"$fanpatch\"" "$b/paket/SCHICK_PORT_ALLES.EXE" || { echo 
 printf 'Aus Custom %s und MiauKuhs %s (Fanpatch %s, nativ %s)\n' "${custom:0:7}" "${miau:0:7}" "$fanpatch" "$nativ" >> "$b/paket/STAND.txt"
 stand=$(sed -nE 's/^Gebaut: (....)-(..)-(..) (..):(..) UTC$/\1\2\3-\4\5/p' "$b/paket/STAND.txt")
 if find "$b/paket" -type f | grep -iE '\.(rom|sf2|sf3|dat|gam|chr|cue|wav|ogg)$'; then echo "Das gehört nicht ins Paket."; exit 1; fi
+if [ -n "$(find "$b/paket" -name mod.json)" ]; then echo "Mods gehören nicht ins Paket."; exit 1; fi
 
 rm -f "$aus"/dateien/*
 (cd "$b/paket" && zip -qrX "$aus/dateien/Custom_${fanpatch}_$stand.zip" .)

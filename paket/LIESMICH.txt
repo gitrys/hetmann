@@ -1,9 +1,9 @@
-Hetmann 0.2.5, Testfassung
+Hetmann 0.2.6, Testfassung
 ==========================
 
 Ein zusätzlicher Starter für die Nordlandtrilogie. Er startet die nativen Ports
 von MiauKuh, unverändert. Für Teil 1 liegt außerdem die Custom-Fassung mit
-Extras und Mods bei. Der bisherige Starter bleibt, wie er ist.
+Extras bei. Der bisherige Starter bleibt, wie er ist.
 
 
 Ausprobieren
@@ -48,9 +48,11 @@ Vor dem ersten Start mit einer
 Mod, die den Spielverlauf ändert, sichert Hetmann sie nach
 Spielstand_Sicherungen.
 
-Eine Mod aus dem Netz bleibt im Zip: Das Zip auf das Fenster von Hetmann ziehen
-oder bei "Mods" auf "Installieren ..." klicken. Hetmann zeigt erst, was drin
-ist, und installiert dann. Zum Entfernen die Mod aufklappen, sie landet im
+Mods sind nicht dabei. Es gibt sie einzeln zum Herunterladen auf
+https://github.com/gitrys/hetmann/tree/main/mods, der Link steht auch in Hetmann
+unter den Mods. Eine Mod bleibt im Zip: Das Zip auf das Fenster von Hetmann
+ziehen oder bei "Mods" auf "Installieren ..." klicken. Hetmann zeigt erst, was
+drin ist, und installiert dann. Zum Entfernen die Mod aufklappen, sie landet im
 Papierkorb. Beides lässt sich gleich danach rückgängig machen.
 Selbst gebaute Mods kommen nach custom\mods, die Anleitung steht dort in
 LIESMICH.txt.

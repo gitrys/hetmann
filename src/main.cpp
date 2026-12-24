@@ -979,6 +979,7 @@ private:
             const std::string p = text(s.mods.at(s.wahl.mods[i].first).liste);
             if (!system_::oeffnen(p)) melde("Die Liste ließ sich nicht öffnen", p);
         });
+        app_.on_oeffne_mods_seite([] { system_::oeffnen("https://github.com/gitrys/hetmann/tree/main/mods"); });
         app_.on_oeffne_mods_ordner([this] {
             std::error_code ec;
             fs::path p = mods_ordner(spiel());
@@ -1116,7 +1117,7 @@ private:
         update_hinweis_ = false;
         app_.set_nachricht("");
         const std::string bleibt = u.art == Update::Custom
-            ? "Deine Spielstände, eigenen Mods, SoundFonts und Einstellungen bleiben, wie sie sind. Die bisherige Fassung liegt danach im Ordner von Custom unter „Vorherige_Fassung“."
+            ? "Deine Spielstände, Mods, SoundFonts und Einstellungen bleiben, wie sie sind. Die bisherige Fassung liegt danach im Ordner von Custom unter „Vorherige_Fassung“."
             : "Deine Einstellungen und Spielstände bleiben, wie sie sind. Die bisherige Fassung bleibt als „Hetmann_vorher.exe“ liegen.";
         char mb[32];
         snprintf(mb, sizeof mb, "%.0f MB", std::max(1.0, u.groesse / 1048576.0));
