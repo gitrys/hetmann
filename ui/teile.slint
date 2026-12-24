@@ -456,6 +456,7 @@ component Modkopf inherits HorizontalLayout {
 
 export component ModsListe {
     property <bool> ueber: App.zieht >= 0 && App.zieh-x > root.absolute-position.x - 40px && App.zieh-x < root.absolute-position.x + root.width + 40px;
+    property <length> einrueckung: App.mods.length > 0 && App.mods[0].kopf ? 16px : 0px;     // nur wenn es Sektionen gibt
     VerticalLayout {
         for m[i] in App.mods: zeile := Rectangle {
             // Wo eine gezogene Mod landen würde: 0 = nicht hier, 1 = darüber, 2 = darunter. In eine Überschrift fällt sie immer hinein.
@@ -467,9 +468,9 @@ export component ModsListe {
             }
             VerticalLayout {
                 if m.kopf: Sektionskopf { m: m; }
-                if !m.kopf: Modkopf { m: m; opacity: App.zieht == m.nr ? 0.4 : 1; }
+                if !m.kopf: Modkopf { m: m; padding-left: root.einrueckung; opacity: App.zieht == m.nr ? 0.4 : 1; }
                 if !m.kopf && m.offen: VerticalLayout {
-                    padding-left: Stil.einzug; padding-bottom: 10px; spacing: 4px;
+                    padding-left: root.einrueckung + Stil.einzug; padding-bottom: 10px; spacing: 4px;
                     Info { text: m.info; }
                     if m.liste: HorizontalLayout {
                         alignment: start;
@@ -481,7 +482,7 @@ export component ModsListe {
                 }
             }
             if self.ziel > 0 && m.kopf: Rectangle { border-width: 2px; border-color: Stil.akzent; background: Stil.akzent.with-alpha(12%); }
-            if self.ziel > 0 && !m.kopf && App.zieht != m.nr: Rectangle { y: zeile.ziel == 1 ? -1px : parent.height - 1px; height: 2px; background: Stil.akzent; }
+            if self.ziel > 0 && !m.kopf && App.zieht != m.nr: Rectangle { x: root.einrueckung; width: parent.width - self.x; y: zeile.ziel == 1 ? -1px : parent.height - 1px; height: 2px; background: Stil.akzent; }
         }
         if App.mods-zahl == 0: Info { text: "Noch keine Mods. Jede Mod ist ein eigener Ordner im Mods-Ordner."; }
         if App.mods-mit-verlauf: HorizontalLayout {
