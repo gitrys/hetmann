@@ -156,11 +156,16 @@ static std::string tausche_custom(Zip &z, const fs::path &custom) {
     for (auto n : {"SCHICK_PORT_ORIG.EXE", "SCHICK_PORT_WICHTIG.EXE", "SCHICK_PORT_ALLES.EXE", "extras.json", "STAND.txt"})
         if (!z.dateien.count(n)) return std::string("Im Paket fehlt „") + n + "“.";
 
-    // Mods aus dem letzten Paket, die jemand entfernt hat, kommen nicht wieder
+    // Mods aus dem letzten Paket: Was jemand entfernt hat, kommt nicht wieder. Was das neue nicht mehr mitbringt, geht.
     const json zuletzt = json::parse(lies(custom / "paket.json"), nullptr, false);
-    std::set<std::string> weg;
+    std::set<std::string> weg, entfallen;
     if (zuletzt.is_object() && zuletzt.contains("mods") && zuletzt["mods"].is_array())
-        for (auto &m : zuletzt["mods"]) if (m.is_string() && !ist_ordner(custom / pfad(m.get<std::string>()))) weg.insert(m.get<std::string>());
+        for (auto &m : zuletzt["mods"]) {
+            const std::string n = m.is_string() ? m.get<std::string>() : "";
+            if (n.compare(0, 5, "mods/") != 0 || !mod_id_ok(n.substr(5))) continue;
+            if (!ist_ordner(custom / pfad(n))) weg.insert(n);
+            else if (!mods_neu.count(n)) entfallen.insert(n);
+        }
 
     // Erst alles daneben auspacken, dann nur noch umbenennen
     std::error_code ec;
@@ -182,6 +187,7 @@ static std::string tausche_custom(Zip &z, const fs::path &custom) {
     for (auto &[name, e] : z.dateien) if (name.find('/') == std::string::npos) tauschen.push_back(name);
     for (auto o : {"Lizenzen", "Probenlog"}) if (ist_ordner(neu / o)) tauschen.push_back(o);
     for (auto &m : mods_neu) if (!weg.count(m)) tauschen.push_back(m);
+    tauschen.insert(tauschen.end(), entfallen.begin(), entfallen.end());
     for (auto &[name, e] : z.dateien) if (name.compare(0, 5, "mods/") == 0 && name.find('/', 5) == std::string::npos) tauschen.push_back(name);
 
     const fs::path aelter = custom / ".vorher";         // bis alles geklappt hat, bleibt auch die vorletzte
@@ -193,7 +199,7 @@ static std::string tausche_custom(Zip &z, const fs::path &custom) {
         const fs::path da = custom / pfad(n);
         const bool gab_es = fs::exists(da, ec);
         if (gab_es && !verschiebe(da, alt / pfad(n))) { gut = false; break; }
-        if (!verschiebe(neu / pfad(n), da)) { if (gab_es) verschiebe(alt / pfad(n), da); gut = false; break; }
+        if (!entfallen.count(n) && !verschiebe(neu / pfad(n), da)) { if (gab_es) verschiebe(alt / pfad(n), da); gut = false; break; }
         erledigt.push_back(n);
     }
     if (!gut) {

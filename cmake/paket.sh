@@ -26,6 +26,9 @@ unzip -q "$o"/Quelltext/Schicksalsklinge_custom_*.zip 'schicksalsklinge-custom/N
 cp -r "$bau/spiel/schicksalsklinge-custom/Nativ/custom/mods/." "$o/custom/mods/"
 cp "$bau/spiel/schicksalsklinge-custom/Nativ/Probenlog/probenlog_fenster.ps1" "$o/custom/Probenlog/"
 
+# Daran erkennt Hetmann beim nächsten Update, welche Mods aus dem Paket sind und welche jemand selbst dazugelegt hat
+(cd "$o/custom" && python3 -c 'import json, pathlib; print(json.dumps({"mods": sorted(p.as_posix() for p in pathlib.Path("mods").iterdir() if p.is_dir())}, indent=2))' > paket.json)
+
 if find "$o" | grep -iE '\.(rom|sf2|sf3|dat|gam|chr|cue|wav|ogg)$'; then echo "Das gehört nicht ins Paket."; exit 1; fi
 (cd "$o" && sha256sum Hetmann.exe custom/*.EXE | sed 's/$/\r/' > PRUEFSUMME.txt)
 
