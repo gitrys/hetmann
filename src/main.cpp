@@ -1116,7 +1116,7 @@ private:
         update_hinweis_ = false;
         app_.set_nachricht("");
         const std::string bleibt = u.art == Update::Custom
-            ? "Deine Spielstände, eigenen Mods, SoundFonts und Einstellungen bleiben, wie sie sind. Die bisherige Fassung kommt in den Ordner „Vorherige_Fassung“ neben Custom."
+            ? "Deine Spielstände, eigenen Mods, SoundFonts und Einstellungen bleiben, wie sie sind. Die bisherige Fassung liegt danach im Ordner von Custom unter „Vorherige_Fassung“."
             : "Deine Einstellungen und Spielstände bleiben, wie sie sind. Die bisherige Fassung bleibt als „Hetmann_vorher.exe“ liegen.";
         char mb[32];
         snprintf(mb, sizeof mb, "%.0f MB", std::max(1.0, u.groesse / 1048576.0));

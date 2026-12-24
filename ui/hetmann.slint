@@ -283,14 +283,17 @@ export component Hetmann inherits Window {
                         }
                         Rectangle { height: max(1px, 1phx); background: Stil.rand; }
                     }
-                    T { text: "Updates"; font-weight: Stil.fett; height: 44px; vertical-alignment: bottom; }
+                    HorizontalLayout {
+                        height: 44px; spacing: 16px;
+                        T { text: "Updates"; font-weight: Stil.fett; vertical-alignment: bottom; }
+                        T { text: App.fassung; font-size: 13px; color: Stil.matt; vertical-alignment: bottom; horizontal-alignment: right; horizontal-stretch: 1; }
+                    }
                     HorizontalLayout {
                         height: 32px; spacing: 16px;
                         Option { height: 32px; rund: false; w: App.updates-suchen; geklickt => { App.klick-updates-suchen(); } }
                         T { text: App.updates-stand; color: Stil.matt; overflow: elide; horizontal-stretch: 1; min-width: 100px; horizontal-alignment: right; }
                         Verweis { width: 90px; seite: right; text: App.updates-knopf; visible: App.updates-knopf != ""; geklickt => { App.updates-aktion(); } }
                     }
-                    T { text: App.fassung; font-size: 13px; color: Stil.matt; height: 34px; vertical-alignment: bottom; }
                 } }
             }
         }
