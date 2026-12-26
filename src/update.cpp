@@ -49,7 +49,7 @@ static std::vector<int> nummer(const std::string &s) {
 }
 
 // Der Text der Veröffentlichung bis zur ersten Trennlinie, ohne Markdown
-static std::string neues(const std::string &text) {
+static std::string neues(const std::string &text, size_t hoechstens = 700) {
     std::istringstream zeilen(text);
     std::string r;
     for (std::string z; std::getline(zeilen, z);) {
@@ -61,8 +61,8 @@ static std::string neues(const std::string &text) {
         r += z + "\n";
     }
     while (!r.empty() && isspace((unsigned char)r.back())) r.pop_back();
-    if (r.size() > 700) {
-        size_t n = 700;
+    if (r.size() > hoechstens) {
+        size_t n = hoechstens;
         while (n && ((unsigned char)r[n] & 0xC0) == 0x80) --n;      // kein halber Umlaut
         r = r.substr(0, n) + " …";
     }
@@ -110,22 +110,42 @@ static bool suche_miaukuh(const fs::path &ordner, std::vector<Update> &gefunden)
     return true;
 }
 
+static const std::regex VON_CUSTOM(R"(custom-(\d{8}-\d{4}))"), VOM_STARTER(R"(v(\d+(\.\d+)*))");
+
+bool neuer(const std::string &fassung, const std::string &als) { return nummer(fassung) > nummer(als); }
+std::string custom_marke(const fs::path &custom) { return custom.empty() ? "" : custom_stand(lies(custom / "STAND.txt")); }
+
+bool veroeffentlichungen(std::vector<Veroeffentlichung> &alle) {
+    std::string roh;
+    if (!system_::hole(quelle(), roh, 8 << 20, {})) return false;
+    const json liste = json::parse(roh, nullptr, false);
+    if (!liste.is_array()) return false;
+    for (const json &v : liste) {
+        if (!v.is_object() || v.value("draft", false)) continue;
+        const std::string marke = wort(v, "tag_name"), wann = wort(v, "published_at");
+        std::smatch m;
+        const bool custom = std::regex_match(marke, m, VON_CUSTOM);
+        if ((!custom && !std::regex_match(marke, m, VOM_STARTER)) || wann.size() < 10) continue;
+        alle.push_back({custom, m.str(1), wort(v, "name"), wann.substr(8, 2) + "." + wann.substr(5, 2) + "." + wann.substr(0, 4), neues(wort(v, "body"), 6000)});
+    }
+    return true;
+}
+
 static bool suche_eigene(const fs::path &custom, std::vector<Update> &gefunden) {
     std::string roh;
     if (!system_::hole(quelle(), roh, 8 << 20, {})) return false;
     const json alle = json::parse(roh, nullptr, false);
     if (!alle.is_array()) return false;
 
-    static const std::regex von_custom(R"(custom-(\d{8}-\d{4}))"), vom_starter(R"(v(\d+(\.\d+)*))");
-    std::string custom_da = custom.empty() ? "" : custom_stand(lies(custom / "STAND.txt"));
+    std::string custom_da = custom_marke(custom);
     std::vector<int> starter_da = nummer(STARTER_FASSUNG);
     std::optional<Update> c, h;
     for (const json &v : alle) {
         if (!v.is_object() || v.value("draft", false)) continue;
         const std::string marke = wort(v, "tag_name");
         std::smatch m;
-        const bool ist_custom = std::regex_match(marke, m, von_custom);
-        if (!ist_custom && !std::regex_match(marke, m, vom_starter)) continue;
+        const bool ist_custom = std::regex_match(marke, m, VON_CUSTOM);
+        if (!ist_custom && !std::regex_match(marke, m, VOM_STARTER)) continue;
         const std::string fassung = m.str(1);
         if (ist_custom ? custom.empty() || fassung <= custom_da : nummer(fassung) <= starter_da) continue;
         const auto dateien = v.find("assets");

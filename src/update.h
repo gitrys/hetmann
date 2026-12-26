@@ -18,4 +18,15 @@ struct Orte { fs::path custom, miaukuh; };      // wo die Fassungen liegen, cust
 bool suche_updates(const Orte &orte, std::vector<Update> &gefunden);
 // Lädt, prüft und tauscht aus. Die bisherige Fassung bleibt daneben liegen. "weiter" bricht das Laden mit false ab. Rückgabe: leer oder Fehlertext
 std::string spiele_ein(const Update &u, const Orte &orte, const std::function<bool(int prozent)> &weiter);
+
+// Alles, was von Hetmann und Custom veröffentlicht ist. false = GitHub war nicht zu erreichen
+struct Veroeffentlichung {
+    bool custom;
+    std::string fassung;                // "0.2.7", bei Custom "20261226-1653"
+    std::string name, datum, text;      // datum: "26.12.2026"
+};
+bool veroeffentlichungen(std::vector<Veroeffentlichung> &alle);
+bool neuer(const std::string &fassung, const std::string &als);     // "0.2.10" ist neuer als "0.2.9"
+std::string custom_marke(const fs::path &custom);                   // der Custom-Fassung in diesem Ordner, leer = unbekannt
+
 fs::path vorherige(const fs::path &ordner);      // wohin die bisherige Fassung kommt

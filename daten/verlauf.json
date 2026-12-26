@@ -1,0 +1,65 @@
+{
+  "hetmann": [
+    {"fassung": "0.2.8", "datum": "26.12.2026", "titel": "Was ist neu?", "neu": [
+      "Hetmann zeigt, was sich geändert hat: bei jedem der drei Spiele, bei Custom und bei Hetmann selbst, zurück bis zur ersten Fassung.",
+      "Zu finden über „Was ist neu?“ beim gewählten Spiel und oben rechts unter „Starter“."]},
+    {"fassung": "0.2.7", "datum": "26.12.2026", "titel": "MiauKuhs Programme kommen von selbst", "neu": [
+      "Gibt es bei MiauKuh etwas Neues, meldet Hetmann das beim Öffnen. Ein Klick lädt alle drei Teile, für Nativ und DOSBox, unverändert und direkt von MiauKuh.",
+      "Sie kommen in den Ordner „MiauKuh“ neben Hetmann. Spielstände und eigene Ordner bleiben, wie sie sind."]},
+    {"fassung": "0.2.6", "datum": "24.12.2026", "titel": "Updates und Spielstände", "neu": [
+      "Hetmann sieht beim Öffnen nach, ob es von Hetmann oder Custom etwas Neues gibt, und spielt es auf Klick ein.",
+      "Nativ und Custom teilen sich die Spielstände der Schicksalsklinge, oder jede Fassung hat ihre eigenen.",
+      "Mods sind nicht mehr im Paket. Es gibt sie einzeln zum Herunterladen."]},
+    {"fassung": "0.2.5", "datum": "24.12.2026", "titel": "Mod-Profile, Zip und Verknüpfung", "neu": [
+      "Profile merken sich, welche Mods an sind.",
+      "Mods lassen sich aus einem Zip installieren und wieder entfernen.",
+      "„Verknüpfung anlegen“ legt ein Symbol auf den Desktop, das ein Spiel sofort startet.",
+      "Das Kästchen „Probenlog anzeigen“ ist grau, wenn die Datei dafür fehlt. Hetmann sucht sie jetzt auch bei MiauKuhs Programmen.",
+      "Diese Fassung wurde nicht einzeln veröffentlicht, alles davon steckt in 0.2.6."]},
+    {"fassung": "0.2.4", "datum": "24.12.2026", "titel": "Mods und Extras ordnen", "neu": [
+      "Mods lassen sich mit der Maus sortieren und in eigene Sektionen ordnen. Auch die Extras stehen in Sektionen.",
+      "„Alle Änderungen ansehen“ zeigt bei Text-Mods jede geänderte Stelle.",
+      "Unter jeder Startart steht, welche Fassung sie startet.",
+      "Die Oberfläche steht ab Werk auf 100 %. „Automatisch“ ist als experimentell gekennzeichnet.",
+      "Mods können ein Extra voraussetzen.",
+      "Diese Fassung wurde nicht einzeln veröffentlicht, alles davon steckt in 0.2.6."]},
+    {"fassung": "0.2.3", "datum": "24.12.2026", "titel": "Erklärungen mit der Maus", "neu": [
+      "Bleibt die Maus kurz auf einer Einstellung stehen, erklärt Hetmann, was sie macht oder warum sie gerade nicht geht.",
+      "Das helle Design „Heldenbrief“ ist jetzt der Standard.",
+      "Bei SoundFont steht ein Link zu GeneralUser GS von S. Christian Collins."]},
+    {"fassung": "0.2.2", "datum": "23.12.2026", "titel": "Mods in einer Zeile", "neu": [
+      "Mods stehen platzsparend in einer Zeile und klappen erst auf Klick auf.",
+      "Die Lautstärke der Soundeffekte stellt man im Verhältnis zur Musik ein.",
+      "Braucht ein Extra eine eigene Datei, bleibt es grau, bis sie gewählt ist und passt.",
+      "Diese Fassung wurde nicht einzeln veröffentlicht, alles davon steckt in 0.2.3."]},
+    {"fassung": "0.2.1", "datum": "23.12.2026", "titel": "Custom ist dabei", "neu": [
+      "Custom, die Fassung der Schicksalsklinge mit Extras und Mods, liegt jetzt im Paket."]},
+    {"fassung": "0.2.0", "datum": "23.12.2026", "titel": "Erste Testfassung", "neu": [
+      "Ein Starter für alle drei Teile: Nativ, DOSBox und Browser, mit den Programmen von MiauKuh.",
+      "Drei Designs: Heldenbrief, Gemälde und Drei Tafeln. Die Größe der Oberfläche lässt sich einstellen.",
+      "Vor dem ersten Start mit einer Mod, die den Spielverlauf ändert, sichert Hetmann die Spielstände."]}
+  ],
+  "custom": [
+    {"marke": "20261226-1653", "fassung": "1.5w", "datum": "26.12.2026", "titel": "MiauKuhs 1.5w", "neu": [
+      "Auf dem Stand von MiauKuhs Fassung 1.5w. Was MiauKuh geändert hat, steht bei „Schicksalsklinge“.",
+      "Die Schiffsmusik kommt jetzt von MiauKuh. Das Extra „Ship Voyage“ entfällt dafür."]},
+    {"marke": "20261224-1149", "fassung": "1.5u", "datum": "24.12.2026", "titel": "Journal und neue Extras", "neu": [
+      "Auf dem Stand von MiauKuhs Fassung 1.5u. Was MiauKuh geändert hat, steht bei „Schicksalsklinge“.",
+      "Neue Extras: Journal, Rechtsklick-Menü auf Porträts, Rechtsklick wählt den Gegenstand, unpassende Punkte ausblenden, Auswahl beginnt beim Mauszeiger, Ship Voyage auf Schiffsreisen.",
+      "Mit CD-Musik hängt das Spiel beim Musikwechsel nicht mehr.",
+      "Die Minimap rastet am Spielfenster ein. F8 und F9 holen Journal und Minimap auch nach vorn, wenn sie verdeckt sind.",
+      "Mods sind nicht mehr im Paket. Die Mods „Korrekturen von NRS“ und „Fehlende Texte“ gibt es nicht mehr, ihre Verbesserungen stecken in MiauKuhs 1.5u."]},
+    {"marke": "20261223-2349", "fassung": "1.5t", "datum": "24.12.2026", "titel": "Text-Mods und Maus, kam mit Hetmann 0.2.3", "neu": [
+      "Fünf Text-Mods: Tippfehler, Grammatik, Satzzeichen, Korrekturen von NRS und fehlende Texte.",
+      "Mods können einzelne Stellen in Texten verbessern.",
+      "Die Maus reagiert in Auswahlfenstern nicht mehr schwammig.",
+      "Die Soundeffekte richten sich nach der Lautstärke der Musik, auch wenn man sie im Spiel mit F11 und F12 ändert.",
+      "Die Mods „Du statt Sie“, „Kurze Startmenüs“ und „Sofort klicken“ sind raus. Sofort klicken gibt es weiter als Extra."]},
+    {"marke": "20261223-1208", "fassung": "1.5t", "datum": "23.12.2026", "titel": "Erste Fassung, kam mit Hetmann 0.2.1", "neu": [
+      "Eigene Fassung der Schicksalsklinge auf Grundlage von MiauKuhs 1.5t.",
+      "Extras: nach Mausklick nicht warten, Heldenbilder mit einem Klick, Klickton ausschalten, Lautstärke der Soundeffekte, Speichern ohne AP-Verlust, 50 statt 5 Spielstände und Minimap.",
+      "Musik auch über einen eigenen SoundFont oder mit den ROMs des Roland MT-32.",
+      "Bei Synth / GM spielen die richtigen Instrumente. Vorher klang in Thorwal zum Beispiel eine gedämpfte Trompete statt einer Gitarre.",
+      "Mods, auch mit Lua-Skripten, die Spielregeln ändern."]}
+  ]
+}

@@ -1,11 +1,11 @@
-import { App, Wahl, Seite, Weg, Klang, ExtraZeile, ModZeile, ProfilZeile, DatenZeile, SpielZeile } from "app.slint";
+import { App, Wahl, Seite, Weg, Klang, ExtraZeile, ModZeile, ProfilZeile, DatenZeile, SpielZeile, VerlaufPunkt, VerlaufZeile } from "app.slint";
 import { Stil } from "stil.slint";
-import { T, Info, Klick, Verweis, Option, Bild, Hauptknopf, Knopfbild, Marke, Pfeil } from "teile.slint";
+import { T, Info, Klick, Verweis, Option, Bild, Hauptknopf, Knopfbild, Marke, Pfeil, Spalte } from "teile.slint";
 import { Gemaelde } from "gemaelde.slint";
 import { Tafeln } from "tafeln.slint";
 import { Heldenbrief } from "heldenbrief.slint";
 
-export { App, Wahl, Seite, Weg, Klang, ExtraZeile, ModZeile, ProfilZeile, DatenZeile, SpielZeile }
+export { App, Wahl, Seite, Weg, Klang, ExtraZeile, ModZeile, ProfilZeile, DatenZeile, SpielZeile, VerlaufPunkt, VerlaufZeile }
 
 component Rahmenknopf inherits Klick {
     in property <string> text;
@@ -174,6 +174,74 @@ component Paket inherits Ebene {
     }
 }
 
+// Was sich von Fassung zu Fassung geändert hat. Feste Größe, damit beim Umschalten nichts springt.
+component Verlaufsfenster inherits Ebene {
+    TouchArea { clicked => { App.verlauf-offen = false; } }
+    Rectangle {
+        width: 940px; height: min(parent.height - 40px, 720px);
+        background: Stil.tafel; border-width: 1px; border-color: Stil.rand;
+        TouchArea { }
+        VerticalLayout {
+            padding: 36px; padding-top: 24px; padding-right: 22px; padding-bottom: 20px;
+            HorizontalLayout {
+                padding-right: 14px;
+                T { text: "Was ist neu?"; font-family: Stil.titel; font-size: 34px; horizontal-stretch: 1; }
+                VerticalLayout { alignment: center; Rahmenknopf { text: "Fertig"; geklickt => { App.verlauf-offen = false; } } }
+            }
+            Rectangle { height: 14px; }
+            HorizontalLayout {
+                padding-right: 14px;
+                Rectangle {
+                    height: 44px;
+                    border-width: 1px; border-color: Stil.rand;
+                    HorizontalLayout {
+                        padding: 1px;
+                        for a[i] in App.verlauf-arten: kl := Klick {
+                            horizontal-stretch: 1; preferred-width: 0px;
+                            name: a.text; accessible-role: tab; schalter: true; an: a.an;
+                            geklickt => { App.waehle-verlauf(i); }
+                            Rectangle { background: a.an ? Stil.gewaehlt : kl.drauf ? Stil.rand.with-alpha(30%) : transparent; }
+                            T { width: 100%; text: a.text; horizontal-alignment: center; overflow: elide; color: a.an ? (Stil.brief ? white : Stil.tinte) : Stil.brief ? Stil.tinte : Stil.matt; }
+                        }
+                    }
+                }
+            }
+            HorizontalLayout {
+                height: 44px; padding-right: 14px; spacing: 16px;
+                T { text: App.verlauf-text; color: Stil.matt; font-size: Stil.klein; overflow: elide; horizontal-stretch: 1; min-width: 100px; }
+                Verweis { seite: right; text: "Auf GitHub ansehen"; geklickt => { App.oeffne-verlauf-seite(); } }
+            }
+            HorizontalLayout { padding-right: 14px; Strich { } }
+            Spalte {
+                nach-oben: App.verlauf-wechsel;
+                for z[i] in App.verlauf: VerticalLayout {
+                    kopf := Klick {
+                        height: 44px;
+                        name: z.titel + ", " + z.datum; tipp: titel.preferred-width > titel.width ? z.titel : ""; schalter: true; an: z.offen;
+                        geklickt => { App.klappe-verlauf(i); }
+                        Rectangle { background: kopf.drauf ? Stil.rand.with-alpha(20%) : transparent; }
+                        HorizontalLayout {
+                            padding-left: 4px; padding-right: 8px; spacing: 12px;
+                            VerticalLayout { alignment: center; Pfeil { offen: z.offen; } }
+                            titel := T { text: z.titel; font-weight: Stil.fett; overflow: elide; horizontal-stretch: 1; min-width: 100px; }
+                            T { text: z.stand; font-size: Stil.klein; color: z.da ? Stil.akzent : Stil.warnung; }
+                            T { width: 84px; text: z.datum; font-size: Stil.klein; color: Stil.matt; horizontal-alignment: right; }
+                        }
+                    }
+                    if z.offen: VerticalLayout {
+                        padding-left: 30px; padding-right: 8px; padding-top: 2px; padding-bottom: 16px; spacing: 7px;
+                        for p in z.punkte: HorizontalLayout {
+                            if p.punkt: T { width: 18px; text: "•"; vertical-alignment: top; color: Stil.matt; }
+                            T { text: p.text; wrap: word-wrap; vertical-alignment: top; horizontal-stretch: 1; min-width: 0px; preferred-width: 0px; }
+                        }
+                    }
+                    Rectangle { height: max(1px, 1phx); background: Stil.rand.with-alpha(50%); }
+                }
+            }
+        }
+    }
+}
+
 component Aussehen inherits Klick {
     in property <int> nr;
     in property <string> text;
@@ -222,6 +290,7 @@ export component Hetmann inherits Window {
                 else if (App.meldung-titel != "") { App.meldung-titel = ""; }
                 else if (App.paket-offen) { App.paket-zu(); }
                 else if (App.profil-menue) { App.profil-menue = false; }
+                else if (App.verlauf-offen) { App.verlauf-offen = false; }
                 else if (App.rad) { App.rad = false; }
                 else { App.alles = false; App.seite = Seite.keine; App.zeile = -1; }
                 return accept;
@@ -286,6 +355,7 @@ export component Hetmann inherits Window {
                     HorizontalLayout {
                         height: 44px; spacing: 16px;
                         T { text: "Updates"; font-weight: Stil.fett; vertical-alignment: bottom; }
+                        VerticalLayout { alignment: end; Verweis { min-height: 22px; text: "Was ist neu?"; tipp: "Zeigt, was sich an Hetmann, Custom und den Spielen geändert hat."; geklickt => { App.oeffne-verlauf(true); } } }
                         T { text: App.fassung; font-size: 13px; color: Stil.matt; vertical-alignment: bottom; horizontal-alignment: right; horizontal-stretch: 1; }
                     }
                     HorizontalLayout {
@@ -297,6 +367,8 @@ export component Hetmann inherits Window {
                 } }
             }
         }
+
+        if App.verlauf-offen: Verlaufsfenster { width: 100%; height: 100%; }
 
         if App.paket-offen: Paket { width: 100%; height: 100%; }
 

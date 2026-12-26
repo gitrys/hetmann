@@ -9,6 +9,9 @@ export struct ExtraZeile { kopf: bool, zahl: string, name: string, info: string,
 export struct ModZeile { kopf: bool, nr: int, sektion: int, zahl: string, name: string, info: string, konflikte: string, status: string, hat-status: bool, braucht-extra: bool, extra-aus: bool, warnung: bool, verlauf: bool, an: bool, aus: bool, offen: bool, liste: bool, neu: bool, tipp: string }
 export struct ProfilZeile { name: string, zahl: string, an: bool }
 export struct DatenZeile { name: string, wert: string }
+// zeilen: beginnt eine mit "- ", steht ein Punkt davor. stand: "installiert" oder "noch nicht installiert"
+export struct VerlaufPunkt { text: string, punkt: bool }
+export struct VerlaufZeile { titel: string, datum: string, stand: string, da: bool, offen: bool, punkte: [VerlaufPunkt] }
 export struct SpielZeile { name: string, kurz: string, roemisch: string, zeile: string, bereit: bool, ordner: string }
 
 export enum Seite { keine, musik, extras, mods }
@@ -79,6 +82,13 @@ export global App {
     // Steht statt des Hinweises unter „Spielen“, bis man das Nächste ändert
     in property <string> nachricht;
     in property <string> nachricht-knopf;
+
+    // Was ist neu?
+    in-out property <bool> verlauf-offen;
+    in property <[Wahl]> verlauf-arten;
+    in property <[VerlaufZeile]> verlauf;
+    in property <string> verlauf-text;
+    in property <int> verlauf-wechsel;          // hochzählen rollt nach oben
 
     // Meldung über allem
     in-out property <string> meldung-titel;
@@ -169,6 +179,10 @@ export global App {
     callback waehle-art(int);
     callback spielen();
     callback verknuepfen();
+    callback oeffne-verlauf(bool);              // true: Hetmann selbst, false: was gerade gewählt ist
+    callback waehle-verlauf(int);
+    callback klappe-verlauf(int);
+    callback oeffne-verlauf-seite();
     callback meldung-aktion();
 
     public function zu-spiel(i: int) {

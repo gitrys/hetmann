@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(Hetmann VERSION 0.2.7 LANGUAGES C CXX)
+project(Hetmann VERSION 0.2.8 LANGUAGES C CXX)
 
 # Der Name steht nur hier. Wer den Starter übernimmt, ändert ihn an dieser einen Stelle.
 set(STARTER_NAME "Hetmann" CACHE STRING "Name im Fenster, in der EXE und im Einstellungsordner")
@@ -29,7 +29,14 @@ file(CONFIGURE OUTPUT spiele_json.h CONTENT [[
 static const char SPIELE_JSON[] = R"SPIELE(@SPIELE_JSON@)SPIELE";
 ]] @ONLY)
 
-add_executable(starter src/main.cpp src/kern.cpp src/modzip.cpp src/start.cpp src/update.cpp drittes/miniz.c)
+set(VERLAUF_JSON_DATEI ${CMAKE_CURRENT_SOURCE_DIR}/daten/verlauf.json)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${VERLAUF_JSON_DATEI})
+file(READ ${VERLAUF_JSON_DATEI} VERLAUF_JSON)
+file(CONFIGURE OUTPUT verlauf_json.h CONTENT [[
+static const char VERLAUF_JSON[] = R"VERLAUF(@VERLAUF_JSON@)VERLAUF";
+]] @ONLY)
+
+add_executable(starter src/main.cpp src/kern.cpp src/modzip.cpp src/start.cpp src/update.cpp src/verlauf.cpp drittes/miniz.c)
 target_compile_definitions(starter PRIVATE MINIZ_NO_STDIO MINIZ_NO_TIME MINIZ_NO_DEFLATE_APIS MINIZ_NO_ZLIB_COMPATIBLE_NAMES)
 if(WIN32)
     configure_file(daten/starter.rc.in starter.rc @ONLY)
