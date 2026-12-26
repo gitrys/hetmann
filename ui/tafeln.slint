@@ -45,10 +45,10 @@ export component Tafeln {
         foto := Bild {
             x: 0px; y: 0px; width: parent.width; height: parent.an ? (root.voll ? 240px : parent.height * 58%) : parent.height;
             quelle: Stil.bilder[i];
-            px: i == 0 ? 0.42 : i == 1 ? 0.38 : 0.78; py: i == 0 ? 0.08 : 0.5;
+            px: i == 0 ? 0.42 : i == 1 ? 0.51 : 0.89; py: i == 0 ? 0.08 : i == 1 ? 0.15 : 0.05;
         }
         Rectangle {
-            y: foto.height - self.height + 1px; height: foto.height * (root.voll && i == 0 ? 100% : tafel.an ? 65% : 40%);
+            y: foto.height - self.height + 1px; height: foto.height * (root.voll ? 100% : tafel.an ? 65% : 40%);
             background: @linear-gradient(0deg, Stil.grund, Stil.grund.with-alpha(0%));
         }
 

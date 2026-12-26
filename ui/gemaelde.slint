@@ -58,7 +58,7 @@ export component Gemaelde {
         Rectangle {
             horizontal-stretch: 1;
             clip: true;
-            Bild { width: 100%; height: 100%; quelle: Stil.bilder[App.spiel]; px: App.spiel == 0 ? 0.3 : 0.5; }
+            Bild { width: 100%; height: 100%; quelle: Stil.bilder[App.spiel]; px: App.spiel == 0 ? 0.3 : App.spiel == 1 ? 0.5 : 0.95; }
             Rectangle { y: 0px; height: 170px; background: @linear-gradient(180deg, #0a0a0bb8, #0a0a0b00); }
             Rectangle { y: parent.height - self.height; height: 360px; background: @linear-gradient(0deg, #0a0a0be0, #0a0a0b00); }
             HorizontalLayout {
