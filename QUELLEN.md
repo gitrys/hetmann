@@ -15,9 +15,9 @@
 - Der Port der Schicksalsklinge von MiauKuh auf Grundlage von Bright-Eyes, GPL 3, mit den Extras, Mods und Lua von Custom
 - Darin Munt, FluidSynth, Lua, DBOPL und stb_vorbis. Fassungen und Lizenztexte stehen in `custom/Lizenzen`, der Quelltext liegt im Paket unter `Quelltext`
 
-**Bilder**, alle gemeinfrei, zugeschnitten und verkleinert
+**Bilder**, bis auf `teil1.jpg` gemeinfrei, zugeschnitten und verkleinert
 
-- `teil1.jpg`: Johan Christian Dahl, Metropolitan Museum of Art, Objekt 441967
+- `teil1.jpg`: von gitrys mit Midjourney erzeugt, nachbearbeitet
 - `teil2.jpg`: Frederic Edwin Church, Smithsonian American Art Museum, 1911.4.1
 - `teil3.jpg`: Aert van der Neer, Metropolitan Museum of Art, Objekt 437192
 - `ritter.jpg`: Albrecht Dürer, Ritter, Tod und Teufel, Metropolitan Museum of Art, Objekt 336223, eingefärbt
