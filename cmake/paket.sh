@@ -19,7 +19,7 @@ cp lizenzen/* ui/schriften/OFL-*.txt drittes/json-LICENSE.MIT drittes/miniz-LICE
 git archive --format=zip --prefix="hetmann-$fassung/" -o "$o/Quelltext/Hetmann_$fassung.zip" HEAD
 cmake/custom_quellen.sh "$custom" "$o/Quelltext"
 
-cp "$custom"/SCHICK_PORT_{ORIG,WICHTIG,ALLES}.EXE "$custom/extras.json" "$custom/STAND.txt" "$o/custom/"
+cp "$custom"/SCHICK_PORT_{ORIG,WICHTIG,ALLES}.EXE "$custom/SCHICK.DAT.ndp" "$custom/extras.json" "$custom/STAND.txt" "$o/custom/"
 cp -r "$custom/Lizenzen" "$o/custom/"
 # Anleitung für Mods und Probenlog-Fenster genau so, wie sie im Quelltext stehen. Mods selbst sind nie dabei.
 unzip -q "$o"/Quelltext/Schicksalsklinge_custom_*.zip schicksalsklinge-custom/Nativ/custom/mods/LIESMICH.txt schicksalsklinge-custom/Nativ/Probenlog/probenlog_fenster.ps1 -d "$bau/spiel"
