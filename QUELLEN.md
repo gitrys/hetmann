@@ -17,8 +17,7 @@
 
 **Bilder**
 
-- `teil1.jpg`, `teil2.jpg`, `teil3.jpg`: von gitrys mit Midjourney erzeugt, nachbearbeitet
-- `ritter.jpg`: Albrecht Dürer, Ritter, Tod und Teufel, Metropolitan Museum of Art, Objekt 336223, gemeinfrei, eingefärbt
+- `teil1.jpg` bis `teil3.jpg` und `stich1.jpg` bis `stich3.jpg` (`stich_klein.jpg` für die Auswahl): von gitrys mit Midjourney erzeugt, nachbearbeitet
 
 **Schriften**, alle unter der SIL Open Font License (Texte in `ui/schriften/`, im Paket unter `lizenzen/`)
 

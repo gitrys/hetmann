@@ -35,6 +35,7 @@ export global Stil {
     out property <color> warnung: d == 2 ? #8a4a00 : #e0a95a;
 
     out property <[image]> bilder: [@image-url("bilder/teil1.jpg"), @image-url("bilder/teil2.jpg"), @image-url("bilder/teil3.jpg")];
+    out property <[image]> stiche: [@image-url("bilder/stich1.jpg"), @image-url("bilder/stich2.jpg"), @image-url("bilder/stich3.jpg")];
 
     public pure function farbe-von(an: bool, grau: bool) -> color {
         return grau ? root.aus : an || root.brief ? root.tinte : root.matt;
