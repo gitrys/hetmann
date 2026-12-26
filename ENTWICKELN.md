@@ -14,7 +14,7 @@ solange Quelltext und Lizenz dabei bleiben. An den Spielen muss dafür nichts ge
 | Was | Wie | Wo es steht |
 | --- | --- | --- |
 | Programme | `SCHICK_PORT_ORIG.EXE`, `_WICHTIG`, `_ALLES`, ebenso `SCHWEIF_PORT_…` und `RIVA_PORT_…` | `exe` in `daten/spiele.json` |
-| Ordner | neben `Hetmann.exe`, in `<Spiel>/Nativ` oder eine Ebene höher | `programm_ordner` in `daten/spiele.json` |
+| Ordner | in `MiauKuh/<Spiel>/Nativ`, neben `Hetmann.exe`, in `<Spiel>/Nativ` oder eine Ebene höher | `programm_ordner` in `daten/spiele.json` |
 | Spieldaten | deutsche GOG-Fassung, geprüft an der MD5 der Original-EXE | `original_md5` in `daten/spiele.json` |
 | Aufruf | `--gamedir`, `--savedir` (nicht bei Teil 2), `--intro` oder `--kein-intro`, `--fenster=`, `--skalierung=`, `--vollbild` | `starte_nativ` in `src/start.cpp` |
 | Umgebung | `DSA_GAMEDIR`, `DSA_GAME_DIR`, `SPIELPFAD`, `DSA_SAVE_DIR`, `DSA_INTRO`, `RIVA_SKIP_INTRO`, `DSA_FENSTER`, `DSA_SKALIERUNG`, `DSA_FULLSCREEN`, `PROBENLOG` | ebenda |
@@ -54,6 +54,11 @@ bietet Hetmann das Update an. Passen die Änderungen nicht zusammen, kommt statt
 
 Hetmann erkennt Updates am Namen: `custom-<Datum>-<Uhrzeit>` mit `Custom_….zip`, verglichen mit „Gebaut“ in der `STAND.txt`, und `v<Fassung>` mit `Hetmann_….zip`.
 Zum Prüfen nimmt er über die Umgebungsvariable `HETMANN_UPDATES` eine andere Adresse mit derselben JSON-Antwort.
+
+### MiauKuhs Programme
+
+Hetmann lädt `Nordlandtrilogie_….zip` unverändert aus den Releases von MeowMuhMuhCow/nordlandtrilogie und legt den Inhalt ohne `NORDLANDTRILOGIE.EXE` in den Ordner `MiauKuh`.
+MiauKuh ersetzt die Datei unter derselben Marke. Neu ist sie deshalb, wenn ihre SHA-256 nicht in `MiauKuh/STAND.txt` steht. Zum Prüfen gibt es die Umgebungsvariable `HETMANN_UPDATES_MIAUKUH`.
 
 ## Aufbau
 

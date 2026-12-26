@@ -22,6 +22,16 @@ static bool adresse_ok(const std::string &a) {
     return a.rfind("https://github.com/gitrys/hetmann/", 0) == 0 || !system_::umgebung("HETMANN_UPDATES").empty();
 }
 
+// MiauKuhs Gesamtpaket kommt unverändert direkt von MiauKuh
+static const std::string MIAUKUH = "https://github.com/MeowMuhMuhCow/nordlandtrilogie/";
+static std::string quelle_miaukuh() {
+    const std::string u = system_::umgebung("HETMANN_UPDATES_MIAUKUH");
+    return u.empty() ? "https://api.github.com/repos/MeowMuhMuhCow/nordlandtrilogie/releases?per_page=10" : u;
+}
+static bool adresse_ok_miaukuh(const std::string &a) {
+    return a.rfind(MIAUKUH, 0) == 0 || !system_::umgebung("HETMANN_UPDATES_MIAUKUH").empty();
+}
+
 static std::string wort(const json &j, const char *k) { auto i = j.find(k); return i != j.end() && i->is_string() ? i->get<std::string>() : ""; }
 
 // "Gebaut: 2026-12-24 10:54 UTC" aus der STAND.txt wird zu "20261224-1054" wie im Namen der Veröffentlichung
@@ -59,8 +69,48 @@ static std::string neues(const std::string &text) {
     return r;
 }
 
-bool suche_updates(const fs::path &custom, std::vector<Update> &gefunden) {
-    gefunden.clear();
+// Prüfsumme und Größe müssen dabeistehen, sonst lässt sich das Geladene nicht prüfen
+static bool lies_datei(const json &d, Update &u) {
+    u.adresse = wort(d, "browser_download_url");
+    const std::string p = wort(d, "digest");
+    if (p.compare(0, 7, "sha256:") == 0) u.sha256 = p.substr(7);
+    if (auto n = d.find("size"); n != d.end() && n->is_number_unsigned()) u.groesse = n->get<size_t>();
+    return !u.sha256.empty() && u.groesse && u.groesse <= HOECHSTENS;
+}
+
+static bool suche_miaukuh(const fs::path &ordner, std::vector<Update> &gefunden) {
+    std::string roh;
+    if (!system_::hole(quelle_miaukuh(), roh, 8 << 20, {})) return false;
+    const json alle = json::parse(roh, nullptr, false);
+    if (!alle.is_array()) return false;
+
+    // MiauKuh tauscht die Datei unter derselben Marke aus. Es zählt also, wann sie hochgeladen wurde, und nicht, wie sie heißt.
+    static const std::regex paket(R"(Nordlandtrilogie_[\w.]*\.zip)"), zeit(R"((\d{4})-(\d\d)-(\d\d)T(\d\d:\d\d).*)");
+    std::string neuste;
+    Update u;
+    for (const json &v : alle) {
+        if (!v.is_object() || v.value("draft", false)) continue;
+        const auto dateien = v.find("assets");
+        if (dateien == v.end() || !dateien->is_array()) continue;
+        for (const json &d : *dateien) {
+            const std::string name = wort(d, "name"), wann = wort(d, "updated_at");
+            std::smatch m;
+            Update n;
+            if (!std::regex_match(name, paket) || !std::regex_match(wann, m, zeit) || wann <= neuste || !lies_datei(d, n) || !adresse_ok_miaukuh(n.adresse)) continue;
+            neuste = wann;
+            n.art = Update::MiauKuh;
+            n.name = "MiauKuhs Fassung vom " + m.str(3) + "." + m.str(2) + "." + m.str(1);
+            n.neues = "Alle drei Teile für Nativ und DOSBox, unverändert und direkt von MiauKuh.";
+            n.stand = "MiauKuhs Gesamtpaket, unverändert von Hetmann geladen\r\nHochgeladen: " + m.str(1) + "-" + m.str(2) + "-" + m.str(3) + " " + m.str(4)
+                + " UTC\r\nDatei: " + n.adresse + "\r\nSHA-256: " + n.sha256 + "\r\n";
+            u = n;
+        }
+    }
+    if (!neuste.empty() && lies(ordner / "STAND.txt").find(u.sha256) == std::string::npos) gefunden.push_back(u);
+    return true;
+}
+
+static bool suche_eigene(const fs::path &custom, std::vector<Update> &gefunden) {
     std::string roh;
     if (!system_::hole(quelle(), roh, 8 << 20, {})) return false;
     const json alle = json::parse(roh, nullptr, false);
@@ -88,11 +138,7 @@ bool suche_updates(const fs::path &custom, std::vector<Update> &gefunden) {
             u.name = wort(v, "name");
             if (u.name.empty()) u.name = name.substr(0, name.size() - 4);
             u.neues = neues(wort(v, "body"));
-            u.adresse = wort(d, "browser_download_url");
-            const std::string p = wort(d, "digest");
-            if (p.compare(0, 7, "sha256:") == 0) u.sha256 = p.substr(7);
-            u.groesse = d.value("size", (size_t)0);
-            if (u.sha256.empty() || !u.groesse || u.groesse > HOECHSTENS || !adresse_ok(u.adresse)) continue;
+            if (!lies_datei(d, u) || !adresse_ok(u.adresse)) continue;
             (ist_custom ? c : h) = u;
             (ist_custom ? (void)(custom_da = fassung) : (void)(starter_da = nummer(fassung)));
             break;
@@ -101,6 +147,12 @@ bool suche_updates(const fs::path &custom, std::vector<Update> &gefunden) {
     if (h) gefunden.push_back(*h);
     if (c) gefunden.push_back(*c);
     return true;
+}
+
+bool suche_updates(const Orte &orte, std::vector<Update> &gefunden) {
+    gefunden.clear();
+    const bool eigene = suche_eigene(orte.custom, gefunden);
+    return suche_miaukuh(orte.miaukuh, gefunden) && eigene;
 }
 
 namespace {
@@ -145,38 +197,23 @@ static bool verschiebe(const fs::path &von, const fs::path &nach) {
     return false;
 }
 
-fs::path vorherige_custom(const fs::path &custom) { return custom / "Vorherige_Fassung"; }
+fs::path vorherige(const fs::path &ordner) { return ordner / "Vorherige_Fassung"; }
 
-static std::string tausche_custom(Zip &z, const fs::path &custom) {
-    const std::string schreibfehler = "In den Ordner von Custom lässt sich nichts schreiben. Es ist alles beim Alten.\n" + text(custom);
-    for (auto &[name, e] : z.dateien)
-        if (!gehoert_zu_custom(name)) return "Das Paket enthält eine Datei, die dort nicht hingehört: " + name;
-    for (auto n : {"SCHICK_PORT_ORIG.EXE", "SCHICK_PORT_WICHTIG.EXE", "SCHICK_PORT_ALLES.EXE", "extras.json", "STAND.txt"})
-        if (!z.dateien.count(n)) return std::string("Im Paket fehlt „") + n + "“.";
+static std::string schreibfehler(const fs::path &ordner) {
+    return "In diesen Ordner lässt sich nichts schreiben. Es ist alles beim Alten.\n" + text(ordner);
+}
 
-    // Erst alles daneben auspacken, dann nur noch umbenennen
+// Setzt alles aus ordner/.update an seinen Platz. Was dort lag, kommt nach Vorherige_Fassung, alles andere bleibt unberührt.
+static bool setze_ein(const fs::path &ordner, const std::vector<std::string> &tauschen) {
     std::error_code ec;
-    const fs::path neu = custom / ".update", alt = vorherige_custom(custom);
-    fs::remove_all(neu, ec);
-    for (auto &[name, e] : z.dateien) {
-        std::string inhalt;
-        if (!z.lies(name, inhalt)) { fs::remove_all(neu, ec); return "Das Paket ist beschädigt."; }
-        if (size_t p = name.size() - 4; name.size() > 4 && name.substr(p) == ".EXE" && inhalt.find("DSA-KENNUNG:{") == std::string::npos) { fs::remove_all(neu, ec); return "„" + name + "“ im Paket ist keine Custom-Fassung."; }
-        fs::create_directories((neu / pfad(name)).parent_path(), ec);
-        if (!schreibe(neu / pfad(name), inhalt)) { fs::remove_all(neu, ec); return schreibfehler; }
-    }
-
-    std::vector<std::string> tauschen;
-    for (auto &[name, e] : z.dateien) if (name.find('/') == std::string::npos || name.compare(0, 5, "mods/") == 0) tauschen.push_back(name);
-    for (auto o : {"Lizenzen", "Probenlog"}) if (ist_ordner(neu / o)) tauschen.push_back(o);
-
-    const fs::path aelter = custom / ".vorher";         // bis alles geklappt hat, bleibt auch die vorletzte
+    const fs::path neu = ordner / ".update", alt = vorherige(ordner);
+    const fs::path aelter = ordner / ".vorher";         // bis alles geklappt hat, bleibt auch die vorletzte
     fs::remove_all(aelter, ec);
-    if (fs::exists(alt, ec) && !verschiebe(alt, aelter)) { fs::remove_all(neu, ec); return schreibfehler; }
+    if (fs::exists(alt, ec) && !verschiebe(alt, aelter)) { fs::remove_all(neu, ec); return false; }
     std::vector<std::string> erledigt;
     bool gut = true;
     for (auto &n : tauschen) {
-        const fs::path da = custom / pfad(n);
+        const fs::path da = ordner / pfad(n);
         const bool gab_es = fs::exists(da, ec);
         if (gab_es && !verschiebe(da, alt / pfad(n))) { gut = false; break; }
         if (!verschiebe(neu / pfad(n), da)) { if (gab_es) verschiebe(alt / pfad(n), da); gut = false; break; }
@@ -184,16 +221,66 @@ static std::string tausche_custom(Zip &z, const fs::path &custom) {
     }
     if (!gut) {
         for (auto i = erledigt.rbegin(); i != erledigt.rend(); ++i) {
-            fs::remove_all(custom / pfad(*i), ec);
-            if (fs::exists(alt / pfad(*i), ec)) verschiebe(alt / pfad(*i), custom / pfad(*i));
+            fs::remove_all(ordner / pfad(*i), ec);
+            if (fs::exists(alt / pfad(*i), ec)) verschiebe(alt / pfad(*i), ordner / pfad(*i));
         }
         fs::remove_all(alt, ec);
         if (fs::exists(aelter, ec)) verschiebe(aelter, alt);
     }
     fs::remove_all(neu, ec);
-    if (!gut) return schreibfehler;
-    fs::remove_all(aelter, ec);
-    return "";
+    if (gut) fs::remove_all(aelter, ec);
+    return gut;
+}
+
+static std::string tausche_custom(Zip &z, const fs::path &custom) {
+    for (auto &[name, e] : z.dateien)
+        if (!gehoert_zu_custom(name)) return "Das Paket enthält eine Datei, die dort nicht hingehört: " + name;
+    for (auto n : {"SCHICK_PORT_ORIG.EXE", "SCHICK_PORT_WICHTIG.EXE", "SCHICK_PORT_ALLES.EXE", "extras.json", "STAND.txt"})
+        if (!z.dateien.count(n)) return std::string("Im Paket fehlt „") + n + "“.";
+
+    // Erst alles daneben auspacken, dann nur noch umbenennen
+    std::error_code ec;
+    const fs::path neu = custom / ".update";
+    fs::remove_all(neu, ec);
+    for (auto &[name, e] : z.dateien) {
+        std::string inhalt;
+        if (!z.lies(name, inhalt)) { fs::remove_all(neu, ec); return "Das Paket ist beschädigt."; }
+        if (size_t p = name.size() - 4; name.size() > 4 && name.substr(p) == ".EXE" && inhalt.find("DSA-KENNUNG:{") == std::string::npos) { fs::remove_all(neu, ec); return "„" + name + "“ im Paket ist keine Custom-Fassung."; }
+        fs::create_directories((neu / pfad(name)).parent_path(), ec);
+        if (!schreibe(neu / pfad(name), inhalt)) { fs::remove_all(neu, ec); return schreibfehler(custom); }
+    }
+
+    std::vector<std::string> tauschen;
+    for (auto &[name, e] : z.dateien) if (name.find('/') == std::string::npos || name.compare(0, 5, "mods/") == 0) tauschen.push_back(name);
+    for (auto o : {"Lizenzen", "Probenlog"}) if (ist_ordner(neu / o)) tauschen.push_back(o);
+
+    return setze_ein(custom, tauschen) ? "" : schreibfehler(custom);
+}
+
+/* Aus MiauKuhs Gesamtpaket kommen die drei Spiele, Lizenzen und die Angaben zur Fassung, aber nicht sein Starter.
+ * Getauscht wird Datei für Datei, denn neben den Programmen kann auch Eigenes liegen, zum Beispiel eine TRACK16.WAV. */
+static std::string tausche_miaukuh(Zip &z, const fs::path &ordner, const std::string &stand) {
+    static const std::regex darin(R"(Nordlandtrilogie/((?:(?:Schicksalsklinge|Sternenschweif|Riva|_starter)(?:/[^/\\:*?"<>|\x00-\x1f]*[^/\\:*?"<>|\x00-\x1f. ])+)|\w+\.md))");
+    std::map<std::string, std::string> dateien;     // Ziel, Name im Zip
+    std::smatch m;
+    for (auto &[name, e] : z.dateien) if (std::regex_match(name, m, darin)) dateien[m.str(1)] = name;
+    for (auto n : {"Schicksalsklinge/Nativ/SCHICK_PORT_ALLES.EXE", "Sternenschweif/Nativ/SCHWEIF_PORT_ALLES.EXE", "Riva/Nativ/RIVA_PORT_ALLES.EXE"})
+        if (!dateien.count(n)) return std::string("MiauKuhs Paket ist anders aufgebaut als bisher, darin fehlt „") + n + "“. Hetmann hat nichts verändert.";
+
+    std::error_code ec;
+    const fs::path neu = ordner / ".update";
+    fs::remove_all(neu, ec);
+    std::vector<std::string> tauschen;
+    for (auto &[ziel, name] : dateien) {
+        std::string inhalt;
+        if (!z.lies(name, inhalt)) { fs::remove_all(neu, ec); return "Das Paket ist beschädigt. Hetmann hat nichts verändert."; }
+        fs::create_directories((neu / pfad(ziel)).parent_path(), ec);
+        if (!schreibe(neu / pfad(ziel), inhalt)) { fs::remove_all(neu, ec); return schreibfehler(ordner); }
+        tauschen.push_back(ziel);
+    }
+    if (!schreibe(neu / "STAND.txt", stand)) { fs::remove_all(neu, ec); return schreibfehler(ordner); }
+    tauschen.push_back("STAND.txt");
+    return setze_ein(ordner, tauschen) ? "" : schreibfehler(ordner);
 }
 
 static std::string tausche_starter(Zip &z) {
@@ -214,7 +301,7 @@ static std::string tausche_starter(Zip &z) {
     return "";
 }
 
-std::string spiele_ein(const Update &u, const fs::path &custom, const std::function<bool(int)> &weiter) {
+std::string spiele_ein(const Update &u, const Orte &orte, const std::function<bool(int)> &weiter) {
     std::string roh;
     int zuletzt = -1;
     if (!system_::hole(u.adresse, roh, u.groesse, [&](size_t n) {
@@ -224,5 +311,5 @@ std::string spiele_ein(const Update &u, const fs::path &custom, const std::funct
     if (roh.size() != u.groesse || sha256(roh) != u.sha256) return "Die heruntergeladene Datei ist beschädigt. Hetmann hat nichts verändert.";
     Zip z(roh);
     if (!z.offen) return "Das Paket ist kein lesbares Zip. Hetmann hat nichts verändert.";
-    return u.art == Update::Custom ? tausche_custom(z, custom) : tausche_starter(z);
+    return u.art == Update::Custom ? tausche_custom(z, orte.custom) : u.art == Update::MiauKuh ? tausche_miaukuh(z, orte.miaukuh, u.stand) : tausche_starter(z);
 }

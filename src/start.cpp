@@ -268,14 +268,17 @@ static Startergebnis starte_dosbox(const Spiel &s) {
     std::string fix = s.dos_name + (w.stufe == Wichtig ? "_FIX_WICHTIG.EXE" : "_FIX_ALLES.EXE");
 
     if (w.stufe != Original) {
+        // Zuerst der Patch neben den Programmen, die auch „Nativ“ startet, denn dessen Fassung zeigt Hetmann an
         fs::path skript;
+        if (fs::path p = s.programm.parent_path() / "DOS" / "Patch" / "patchen.ps1"; !s.programm.empty() && ist_datei(p)) skript = p;
         for (auto &o : s.dos_ordner) {
+            if (!skript.empty()) break;
             std::error_code ec;
             fs::path p = fs::weakly_canonical(system_::programmordner() / pfad(o) / "Patch" / "patchen.ps1", ec);
             if (!ec && ist_datei(p)) { skript = p; break; }
         }
         if (skript.empty() && !s.programm.empty())
-            for (auto &o : {s.programm / "Patch", s.programm.parent_path() / "DOS" / "Patch", s.programm.parent_path() / "Patch"})
+            for (auto &o : {s.programm / "Patch", s.programm.parent_path() / "Patch"})
                 if (ist_datei(o / "patchen.ps1")) { skript = o / "patchen.ps1"; break; }
         if (skript.empty()) return {"Für Fixes in DOSBox fehlt der DOS-Patch von MiauKuh (Ordner „" + s.dos_ordner[0] + "“). Mit der Grundversion Original geht es ohne ihn.", {}, {}, {}};
         std::error_code ec;

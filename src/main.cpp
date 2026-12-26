@@ -250,7 +250,7 @@ private:
             wahl("Getrennte Ordner", kern_.einst.getrennt, false, "", "Nativ und Custom haben jeweils eigene Spielstände. Beim ersten Mal bekommen beide eine Kopie der gemeinsamen." + wo)});
 
         app_.set_updates_suchen(wahl("Beim Öffnen nach Updates suchen", kern_.einst.updates, false, "",
-            "Hetmann sieht auf GitHub nach, ob es eine neue Fassung von Hetmann oder Custom gibt. Eingespielt wird sie erst, wenn du zustimmst."));
+            "Hetmann sieht auf GitHub nach, ob es eine neue Fassung von Hetmann oder Custom gibt, und bei MiauKuh nach dessen Programmen. Eingespielt wird sie erst, wenn du zustimmst."));
         app_.set_updates_stand(SharedString(updates_stand_));
         app_.set_updates_knopf(sucht_ || update_laeuft_ ? "" : updates_.empty() ? "Jetzt suchen" : "Ansehen …");
 
@@ -1059,6 +1059,7 @@ private:
         if ((s.wahl.art == Nativ || s.wahl.art == Custom) && s.exe_datei().empty()) {
             int i = jetzt_;
             const bool custom = s.wahl.art == Custom;
+            if (!custom) for (const Update &u : updates_) if (u.art == Update::MiauKuh) return zeige_update(u);
             melde("Das Spielprogramm fehlt",
                   "Die Datei „" + s.exe[s.wahl.stufe] + (custom ? "“ von Custom" : "“ von MiauKuh") + " wurde nicht gefunden. Wähle den Ordner, in dem sie liegt.",
                   "Ordner wählen …", [this, i, custom] {
@@ -1082,9 +1083,10 @@ private:
 
     // ------------------------------------------------ Updates
 
-    fs::path custom_ordner() const {
-        for (auto &s : kern_.spiele) if (s.hat_custom()) return s.custom;
-        return {};
+    Orte orte() const {
+        Orte o{{}, kern_.paket()};
+        for (auto &s : kern_.spiele) if (s.hat_custom()) o.custom = s.custom;
+        return o;
     }
 
     void suche_nach_updates() {
@@ -1092,13 +1094,13 @@ private:
         sucht_ = true;
         updates_stand_ = "Sucht …";
         zeige();
-        std::thread([this, custom = custom_ordner()] {
+        std::thread([this, o = orte()] {
             std::vector<Update> da;
-            const bool gut = suche_updates(custom, da);
+            const bool gut = suche_updates(o, da);
             slint::invoke_from_event_loop([this, da, gut] {
                 sucht_ = false;
                 updates_ = da;
-                updates_stand_ = !gut ? "GitHub ist nicht zu erreichen" : da.empty() ? "Alles ist aktuell" : da[0].name + " ist da";
+                updates_stand_ = !da.empty() ? da[0].name + " ist da" : gut ? "Alles ist aktuell" : "GitHub ist nicht zu erreichen";
                 // Nichts verdrängen, was gerade unter „Spielen“ steht
                 if (!da.empty() && !zurueck_) {
                     update_hinweis_ = true;
@@ -1111,13 +1113,18 @@ private:
     }
 
     void zeige_update() {
-        if (updates_.empty() || update_laeuft_) return;
-        const Update u = updates_[0];
+        if (!updates_.empty()) zeige_update(updates_[0]);
+    }
+
+    void zeige_update(const Update u) {
+        if (update_laeuft_) return;
         app_.set_rad(false);
         update_hinweis_ = false;
         app_.set_nachricht("");
         const std::string bleibt = u.art == Update::Custom
             ? "Deine Spielstände, Mods, SoundFonts und Einstellungen bleiben, wie sie sind. Die bisherige Fassung liegt danach im Ordner von Custom unter „Vorherige_Fassung“."
+            : u.art == Update::MiauKuh
+            ? "Sie kommt in den Ordner „MiauKuh“ neben den Einstellungen von Hetmann. Nativ und DOSBox starten dann diese Fassung. Deine Spielstände und Einstellungen bleiben, und Ordner, die du selbst angelegt hast, fasst Hetmann nicht an."
             : "Deine Einstellungen und Spielstände bleiben, wie sie sind. Die bisherige Fassung bleibt als „Hetmann_vorher.exe“ liegen.";
         char mb[32];
         snprintf(mb, sizeof mb, "%.0f MB", std::max(1.0, u.groesse / 1048576.0));
@@ -1126,8 +1133,8 @@ private:
 
     void hole_update(const Update &u) {
         if (startet_ || update_laeuft_) return;
-        if (u.art == Update::Custom && lauf_.prozess && !lauf_.prozess->beendet()) {
-            melde("Das Spiel läuft noch", "Beende es erst, danach lässt sich Custom austauschen. Das Update bleibt unter „Starter“ stehen.");
+        if (u.art != Update::Starter && lauf_.prozess && !lauf_.prozess->beendet()) {
+            melde("Das Spiel läuft noch", "Beende es erst, danach lässt sich die Fassung austauschen. Das Update bleibt unter „Starter“ stehen.");
             return;
         }
         update_laeuft_ = true;
@@ -1139,8 +1146,8 @@ private:
         sage("Lädt " + u.name + " …");
         zeige();
         if (update_faden_.joinable()) update_faden_.join();
-        update_faden_ = std::thread([this, u, sage, custom = custom_ordner()] {
-            const std::string fehler = spiele_ein(u, custom, [&](int p) {
+        update_faden_ = std::thread([this, u, sage, o = orte()] {
+            const std::string fehler = spiele_ein(u, o, [&](int p) {
                 slint::invoke_from_event_loop([this, sage, u, p] {
                     sage("Lädt " + u.name + ", " + std::to_string(p) + " %");
                     app_.set_updates_stand(SharedString(updates_stand_));
@@ -1156,11 +1163,13 @@ private:
                     melde("Das Update hat nicht geklappt", fehler);
                     return;
                 }
-                updates_.erase(updates_.begin());
+                std::erase_if(updates_, [&](const Update &x) { return x.art == u.art; });
                 updates_stand_ = updates_.empty() ? "Alles ist aktuell" : updates_[0].name + " ist da";
-                for (auto &s : kern_.spiele) kern_.suchen(s);
+                if (u.art == Update::MiauKuh) kern_.nimm_paket();
+                else for (auto &s : kern_.spiele) kern_.suchen(s);
                 zeige();
-                if (u.art == Update::Custom) melde("Custom ist aktualisiert", u.name + " ist eingespielt. Du kannst gleich losspielen.");
+                if (u.art == Update::MiauKuh) melde("MiauKuhs Fassung ist da", u.name + " ist eingespielt. Nativ und DOSBox starten sie ab jetzt bei allen drei Teilen.");
+                else if (u.art == Update::Custom) melde("Custom ist aktualisiert", u.name + " ist eingespielt. Du kannst gleich losspielen.");
                 else melde("Hetmann ist aktualisiert", "Die neue Fassung gilt ab dem nächsten Öffnen.", "Neu öffnen", [this] {
                     kern_.speichern();
                     system_::Auftrag a;

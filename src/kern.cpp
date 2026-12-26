@@ -664,6 +664,7 @@ static std::string lies_fassung(const Spiel &s, const fs::path &hier) {
 void Kern::suchen(Spiel &s) {
     std::vector<fs::path> orte;
     if (!s.wahl.programmordner.empty()) orte.push_back(voll(s.wahl.programmordner));
+    orte.push_back(paket() / s.paket / "Nativ");
     for (auto &o : s.programm_ordner) orte.push_back(voll(o));
     s.programm.clear();
     // Erst alles übergehen, was unsere Schalter enthält. Falls MiauKuh sie einmal übernimmt, zählt beim zweiten Mal nur noch die Kennung.
@@ -700,6 +701,16 @@ void Kern::suchen(Spiel &s) {
     lies_extras(s);
     lies_mods(s);
     lies_koennen(s);
+}
+
+void Kern::nimm_paket() {
+    for (Spiel &s : spiele) {
+        // Custom wird auch im Ordner der Programme gesucht und soll dort nicht verloren gehen
+        if (!s.wahl.programmordner.empty() && !s.custom.empty() && s.wahl.customordner.empty()) s.wahl.customordner = text(s.custom);
+        s.wahl.programmordner.clear();
+        suchen(s);
+    }
+    speichern();
 }
 
 void Kern::lies_koennen(Spiel &s) {
@@ -785,6 +796,7 @@ void Kern::laden() {
         for (int i = 0; i < 3; ++i) s.exe[i] = wort(j["exe"], STUFEN[i]);
         s.exe_standard = wort(j["exe"], "standard");
         s.programm_ordner = liste(j, "programm_ordner"); s.custom_ordner = liste(j, "custom_ordner"); s.spiel_ordner = liste(j, "spiel_ordner"); s.dos_ordner = liste(j, "dos_ordner");
+        s.paket = wort(j, "paket");
         s.pflichtdateien = liste(j, "pflichtdateien");
         s.original_exe = wort(j, "original_exe"); s.original_md5 = wort(j, "original_md5"); s.original_groesse = zahl(j, "original_groesse");
         if (auto g = j.find("groessen"); g != j.end()) for (auto &[n, v] : g->items()) s.groessen[n] = v.get<long>();

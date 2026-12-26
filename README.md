@@ -13,7 +13,7 @@ eine eigene Fassung mit Extras und Mods.
 Du brauchst die deutsche GOG-Fassung der Spiele. Dazu kommt:
 
 - **Die Schicksalsklinge mit Custom:** nichts weiter, alles liegt im Zip.
-- **Nativ, für alle drei Teile:** die Windows-Ports von MiauKuh. Am bequemsten bekommt man sie zusammen im [Gesamtpaket](https://github.com/MeowMuhMuhCow/nordlandtrilogie/releases), einzeln geladene Ports gehen auch.
+- **Nativ, für alle drei Teile:** die Windows-Ports von MiauKuh. Hetmann bietet beim Öffnen an, sie aus dem [Gesamtpaket](https://github.com/MeowMuhMuhCow/nordlandtrilogie/releases) von MiauKuh zu laden. Eigene Ordner mit den Ports gehen auch.
 
 So geht es:
 
@@ -35,7 +35,7 @@ Wer schon den Starter von MiauKuh benutzt: Er bleibt, wie er ist. Liegt Hetmann 
 
 - **Alle drei Teile in einem Fenster:** Original, Wichtige Fixes oder Alle Fixes, dazu Fenstergröße, Musik, Intro und Probenlog
 - **Verknüpfung auf dem Desktop:** startet ein Spiel sofort, so wie es zuletzt eingestellt war
-- **Updates:** Beim Öffnen sieht Hetmann nach neuen Fassungen von sich und Custom und spielt sie auf Klick ein. Abschalten geht oben rechts unter „Starter“. MiauKuhs Programme aktualisiert er nicht
+- **Updates:** Beim Öffnen sieht Hetmann nach neuen Fassungen von sich, Custom und MiauKuhs Programmen und spielt sie auf Klick ein. MiauKuhs Dateien kommen unverändert direkt von MiauKuh, für Nativ und DOSBox. Abschalten geht oben rechts unter „Starter“
 - **Drei Designs:** Heldenbrief, Gemälde und Drei Tafeln, ebenfalls unter „Starter“. Dort stellt man auch die Größe der Oberfläche ein
 
 | Gemälde | Drei Tafeln |
@@ -60,7 +60,7 @@ Extras kreuzt man einzeln an, bei jedem steht eine Erklärung dabei.
 | --- | --- |
 | Bewegen (auch bei Nativ) | WSAD zum Bewegen, flüssig drehen |
 | Maus und Menüs | Nach Mausklick nicht warten, Heldenbilder mit einem Klick, Rechtsklick-Menü auf Porträts, Rechtsklick wählt den Gegenstand, unpassende Menüpunkte ausblenden, Auswahl beginnt beim Mauszeiger |
-| Klang und Musik | Klickton ausschalten, Lautstärke der Soundeffekte, Ship Voyage auf Schiffsreisen (Musikdatei nicht dabei) |
+| Klang und Musik | Klickton ausschalten, Lautstärke der Soundeffekte |
 | Speichern | Speichern ohne AP-Verlust, 50 statt 5 Spielstände |
 | Eigene Fenster | Minimap (F9) und Journal für Aufträge, Hinweise und Notizen (F8) |
 
@@ -91,7 +91,11 @@ Für die Schicksalsklinge kopiert Hetmann sie beim ersten Start in den Ordner `S
 Unter „Starter“ kann man sie auch trennen, dabei wird nichts gelöscht oder überschrieben. Bei Teil 2 und 3 bleiben sie, wo sie sind.
 
 **Was fasst ein Update an?**\
-Nur die Dateien aus dem Paket. Spielstände, Mods und SoundFonts bleiben, und die bisherige Fassung wird aufgehoben. Hetmann lädt nur aus diesem Projekt und prüft die Prüfsumme.
+Nur die Dateien aus dem Paket. Spielstände, Mods und SoundFonts bleiben, und die bisherige Fassung wird aufgehoben. Hetmann lädt nur aus diesem Projekt und aus MiauKuhs und prüft die Prüfsumme.
+MiauKuhs Dateien kommen in den Ordner `MiauKuh` neben `Hetmann.exe`. Selbst angelegte Ordner mit MiauKuhs Programmen bleiben, wie sie sind.
+
+**Warum höre ich auf Schiffsreisen nur die Händlermusik?**\
+MiauKuhs Fassung spielt ab „Wichtige Fixes“ ein eigenes Stück, wenn die CD-Musik läuft und `TRACK16.WAV` oder `dsa1mus_2021-04-26.zip` im Spielordner liegt. Die Musik ist nicht dabei. Für Custom gilt dasselbe.
 
 **Wie aktualisiere ich von Hand?**\
 Das neue Zip über die alte Fassung entpacken. Bis 0.2.3 geht es nur so, denn Updates zeigt Hetmann erst ab 0.2.6 an.
@@ -100,7 +104,7 @@ Das neue Zip über die alte Fassung entpacken. Bis 0.2.3 geht es nur so, denn Up
 Mods und die meisten Extras gibt es nur mit „Custom“. Braucht ein Extra oder eine Musikart noch eine Datei, ist es grau, bis sie ausgewählt ist.
 
 **Wie werde ich ihn wieder los?**\
-Zuerst den Ordner `Spielstaende` wegsichern, darin liegen die Spielstände der Schicksalsklinge. Dann `Hetmann.exe`, `starter.json` und den Ordner `custom` löschen.
+Zuerst den Ordner `Spielstaende` wegsichern, darin liegen die Spielstände der Schicksalsklinge. Dann `Hetmann.exe`, `starter.json` und die Ordner `custom` und `MiauKuh` löschen.
 
 ## Mitmachen und Lizenz
 

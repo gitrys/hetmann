@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(Hetmann VERSION 0.2.6 LANGUAGES C CXX)
+project(Hetmann VERSION 0.2.7 LANGUAGES C CXX)
 
 # Der Name steht nur hier. Wer den Starter übernimmt, ändert ihn an dieser einen Stelle.
 set(STARTER_NAME "Hetmann" CACHE STRING "Name im Fenster, in der EXE und im Einstellungsordner")
