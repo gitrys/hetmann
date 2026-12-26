@@ -1124,7 +1124,7 @@ private:
         const std::string bleibt = u.art == Update::Custom
             ? "Deine Spielstände, Mods, SoundFonts und Einstellungen bleiben, wie sie sind. Die bisherige Fassung liegt danach im Ordner von Custom unter „Vorherige_Fassung“."
             : u.art == Update::MiauKuh
-            ? "Sie kommt in den Ordner „MiauKuh“ neben den Einstellungen von Hetmann. Nativ und DOSBox starten dann diese Fassung. Deine Spielstände und Einstellungen bleiben, und Ordner, die du selbst angelegt hast, fasst Hetmann nicht an."
+            ? "Sie kommt in den Ordner „MiauKuh“ neben Hetmann. Nativ und DOSBox starten dann diese Fassung. Deine Spielstände und Einstellungen bleiben, und Ordner, die du selbst angelegt hast, fasst Hetmann nicht an."
             : "Deine Einstellungen und Spielstände bleiben, wie sie sind. Die bisherige Fassung bleibt als „Hetmann_vorher.exe“ liegen.";
         char mb[32];
         snprintf(mb, sizeof mb, "%.0f MB", std::max(1.0, u.groesse / 1048576.0));
