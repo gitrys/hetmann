@@ -28,7 +28,7 @@ Die Programme haben kein Windows-Zertifikat, deshalb kann Windows beim ersten St
 
 Wer schon den Starter von MiauKuh benutzt: Er bleibt, wie er ist. Liegt Hetmann im selben Ordner, übernimmt er beim ersten Start dessen Einstellungen, ohne sie zu ändern.
 
-> **Stand:** Testfassung, geprüft vor allem unter Linux mit Wine und auf echtem Windows erst wenig. DOSBox, Browser und MT-32 mit echten ROMs
+> **Stand:** Geprüft vor allem unter Linux mit Wine und auf echtem Windows erst wenig. DOSBox, Browser und MT-32 mit echten ROMs
 > sind noch nicht getestet, „Remaster“ ist nur ein Platzhalter.
 
 ## Was er kann

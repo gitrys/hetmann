@@ -1,5 +1,5 @@
-Hetmann 0.2.8, Testfassung
-==========================
+Hetmann 0.2.8
+=============
 
 Ein zusätzlicher Starter für die Nordlandtrilogie. Er startet die nativen Ports
 von MiauKuh, unverändert. Für Teil 1 liegt außerdem die Custom-Fassung mit
