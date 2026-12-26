@@ -48,7 +48,7 @@ Das Zip zum Weitergeben macht `cmake/paket.sh <Hetmann.exe> <Custom-Ordner> <Aus
 
 ### Custom baut sich selbst
 
-[`.github/workflows/custom.yml`](.github/workflows/custom.yml) sieht alle sechs Stunden nach, ob MiauKuh oder der Branch `custom` etwas Neues hat. Wenn ja, führt
+[`.github/workflows/custom.yml`](.github/workflows/custom.yml) sieht jede Stunde nach, ob MiauKuh oder der Branch `custom` etwas Neues hat. Wenn ja, führt
 `cmake/custom_update.sh` beides zusammen, baut die drei EXEs und legt einen Entwurf unter Releases an, dazu ein Issue als Bescheid. Erst nach „Publish release“
 bietet Hetmann das Update an. Passen die Änderungen nicht zusammen, kommt stattdessen ein Issue mit dem Protokoll.
 

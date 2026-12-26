@@ -1,10 +1,10 @@
-# Sieht alle sechs Stunden nach, ob es von MiauKuh oder in Custom etwas Neues gibt. Dann baut es Custom neu und legt einen
+# Sieht jede Stunde nach, ob es von MiauKuh oder in Custom etwas Neues gibt. Dann baut es Custom neu und legt einen
 # Entwurf für eine Veröffentlichung an. Erst wenn den jemand von Hand veröffentlicht, bietet Hetmann das Update an.
 name: Custom bauen
 
 on:
   schedule:
-    - cron: "17 */6 * * *"
+    - cron: "17 * * * *"
   workflow_dispatch:
 
 permissions:
