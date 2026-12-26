@@ -99,6 +99,7 @@ struct Spiel {
     int teil = 0;
     std::string exe[3], exe_standard;
     std::vector<std::string> programm_ordner, custom_ordner, spiel_ordner, pflichtdateien, dos_ordner;
+    std::string paket;                      // Ordner des Spiels in MiauKuhs Gesamtpaket
     std::string original_exe, original_md5, dos_name, browser;
     long original_groesse = 0;
     std::map<std::string, long> groessen;
@@ -151,6 +152,8 @@ public:
     Einstellungen einst;
 
     void laden();
+    fs::path paket() const { return einst.ordner / "MiauKuh"; }      // hierhin lädt Hetmann MiauKuhs Gesamtpaket
+    void nimm_paket();                      // ab jetzt gilt es statt der von Hand gewählten Ordner
     void speichern();
     void suchen(Spiel &s);                  // Programm, Spielordner, Extras und Mods neu lesen
 

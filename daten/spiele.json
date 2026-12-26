@@ -28,6 +28,7 @@
         "Schicksalsklinge/custom",
         "."
       ],
+      "paket": "Schicksalsklinge",
       "dos_ordner": [
         "Schicksalsklinge/DOS",
         "../Schicksalsklinge/DOS",
@@ -103,6 +104,7 @@
         "../Sternenschweif/Nativ",
         "../Nordlandtrilogie/Sternenschweif/Nativ"
       ],
+      "paket": "Sternenschweif",
       "dos_ordner": [
         "Sternenschweif/DOS",
         "../Sternenschweif/DOS",
@@ -150,6 +152,7 @@
         "../Riva/Nativ",
         "../Nordlandtrilogie/Riva/Nativ"
       ],
+      "paket": "Riva",
       "dos_ordner": [
         "Riva/DOS",
         "../Riva/DOS",
