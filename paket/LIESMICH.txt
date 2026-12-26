@@ -1,4 +1,4 @@
-Hetmann 0.2.7, Testfassung
+Hetmann 0.2.8, Testfassung
 ==========================
 
 Ein zusätzlicher Starter für die Nordlandtrilogie. Er startet die nativen Ports
@@ -57,7 +57,8 @@ löscht, überschreibt und mischt nichts. DOSBox speichert weiter im Spielordner
 Beim Öffnen sieht Hetmann auf GitHub nach neuen Fassungen von Hetmann, Custom
 und MiauKuhs Programmen und fragt, bevor er etwas einspielt. Abschalten geht
 unter "Starter". Von Hand geht es bei Hetmann und Custom auch: über die alte
-Fassung entpacken, dann bleibt alles da.
+Fassung entpacken, dann bleibt alles da. Was sich von Fassung zu Fassung
+geändert hat, zeigt "Was ist neu?".
 
 Vor dem ersten Start mit einer
 Mod, die den Spielverlauf ändert, sichert Hetmann sie nach

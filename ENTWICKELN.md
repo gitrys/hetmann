@@ -60,14 +60,24 @@ Zum Prüfen nimmt er über die Umgebungsvariable `HETMANN_UPDATES` eine andere A
 Hetmann lädt `Nordlandtrilogie_….zip` unverändert aus den Releases von MeowMuhMuhCow/nordlandtrilogie und legt den Inhalt ohne `NORDLANDTRILOGIE.EXE` in den Ordner `MiauKuh`.
 MiauKuh ersetzt die Datei unter derselben Marke. Neu ist sie deshalb, wenn ihre SHA-256 nicht in `MiauKuh/STAND.txt` steht. Zum Prüfen gibt es die Umgebungsvariable `HETMANN_UPDATES_MIAUKUH`.
 
+### Was ist neu?
+
+Änderungen an Hetmann und Custom stehen in `daten/verlauf.json` und stecken in der EXE. Jede neue Fassung von Hetmann bekommt dort einen Eintrag.
+Was erst danach veröffentlicht wird, liest Hetmann aus den Releases: Es zählt der Text bis zur ersten Trennlinie `---`.
+
+Die Listen zu den Spielen kommen aus `Starter/fanpatch_….json` und `AENDERUNGEN.md` in MeowMuhMuhCow/nordlandtrilogie, ohne Netz aus MiauKuhs Gesamtpaket.
+Zum Prüfen gibt es die Umgebungsvariable `HETMANN_VERLAUF` mit einer anderen Adresse für diesen Ordner.
+
 ## Aufbau
 
 | Ort | Inhalt |
 | --- | --- |
 | `daten/spiele.json` | Was der Starter über die drei Spiele weiß: Dateinamen, Ordner, Prüfsummen |
+| `daten/verlauf.json` | Änderungen an Hetmann und Custom, neuste zuerst |
 | `src/kern.*` | Spiele finden, Einstellungen, Extras, Mods, Klang. Kennt die Oberfläche nicht |
 | `src/modzip.*` | Mods aus einem Zip prüfen, installieren und entfernen |
 | `src/update.*` | Neue Fassungen auf GitHub suchen, prüfen und einspielen |
+| `src/verlauf.*` | Was sich von Fassung zu Fassung geändert hat |
 | `src/start.*` | Spiel nativ, in DOSBox oder im Browser starten |
 | `src/system*` | Alles, was unter Windows und Linux anders geht |
 | `src/main.cpp` | Verbindet Kern und Oberfläche |

@@ -160,6 +160,9 @@ export component Spalte {
     min-width: 0px;
     preferred-width: 0px;
     property <length> mehr: max(0px, inhalt.preferred-height - f.height);
+    in property <int> nach-oben;                // hochzählen rollt an den Anfang
+    changed nach-oben => { f.content-y = 0px; }
+    changed mehr => { f.content-y = max(f.content-y, -root.mehr); }
     f := Flickable {
         x: 0px;
         width: parent.width - 14px;
@@ -691,6 +694,12 @@ export component Verknuepfung inherits Verweis {
     text: "Verknüpfung anlegen"; seite: right;
     tipp: "Legt ein Symbol auf den Desktop. Es startet das Spiel sofort, immer so, wie du es hier zuletzt eingestellt hast.";
     geklickt => { App.verknuepfen(); }
+}
+
+export component Neuigkeiten inherits Verweis {
+    text: "Was ist neu?"; seite: right;
+    tipp: "Zeigt, was sich von Fassung zu Fassung geändert hat.";
+    geklickt => { App.oeffne-verlauf(false); }
 }
 
 // Sagt, was die Startart tut, oder was sich gerade an den Mods geändert hat

@@ -3,6 +3,7 @@
 #include "modzip.h"
 #include "start.h"
 #include "update.h"
+#include "verlauf.h"
 #include <atomic>
 #include <chrono>
 #include <cmath>
@@ -127,6 +128,8 @@ private:
     Liste<ProfilZeile> profile_;
     Liste<DatenZeile> paket_daten_;
     Liste<SharedString> paket_sektionen_;
+    Liste<Wahl> verlauf_arten_;
+    Liste<VerlaufZeile> verlauf_zeilen_;
 
     std::deque<fs::path> zips_;             // warten noch
     std::vector<ModImZip> paket_;           // das gerade gezeigte
@@ -134,6 +137,10 @@ private:
     std::function<void()> zurueck_;         // „Rückgängig“ unter „Spielen“
 
     std::vector<Update> updates_;
+    Verlauf verlauf_ = eigener_verlauf();
+    int verlauf_art_ = 0;                   // 0 Hetmann, dann die Spiele, zuletzt Custom
+    std::set<size_t> verlauf_offen_;        // aufgeklappte Fassungen
+    bool verlauf_laedt_ = false, verlauf_da_ = false;       // da: alles kam frisch aus dem Netz
     std::thread update_faden_;
     std::atomic<bool> abbruch_ = false;
     bool sucht_ = false, update_laeuft_ = false, update_hinweis_ = false;   // Hinweis: unter „Spielen“ steht gerade, dass es eins gibt
@@ -791,6 +798,8 @@ private:
         app_.set_mods(mod_zeilen_.modell);
         app_.set_arten(arten_.modell);
         app_.set_profile(profile_.modell);
+        app_.set_verlauf_arten(verlauf_arten_.modell);
+        app_.set_verlauf(verlauf_zeilen_.modell);
         app_.set_paket_daten(paket_daten_.modell);
         app_.set_paket_sektionen(paket_sektionen_.modell);
 
@@ -910,6 +919,18 @@ private:
         app_.on_entferne_mod([this](int i) { entferne_mod(i); });
         app_.on_klick_updates_suchen([this] { kern_.einst.updates ^= true; geaendert(); });
         app_.on_updates_aktion([this] { if (updates_.empty()) suche_nach_updates(); else zeige_update(); });
+        app_.on_oeffne_verlauf([this](bool starter) {
+            oeffne_verlauf(starter ? 0 : spiel().wahl.art == Custom && spiel().hat_custom() ? (int)kern_.spiele.size() + 1 : jetzt_ + 1);
+        });
+        app_.on_waehle_verlauf([this](int i) { waehle_verlauf(i); });
+        app_.on_klappe_verlauf([this](int i) {
+            if (!verlauf_offen_.erase(i)) verlauf_offen_.insert(i);
+            zeige_verlauf();
+        });
+        app_.on_oeffne_verlauf_seite([this] {
+            const bool miaukuh = verlauf_art_ > 0 && verlauf_art_ <= (int)kern_.spiele.size();
+            system_::oeffnen(miaukuh ? "https://github.com/MeowMuhMuhCow/" + kern_.spiele[verlauf_art_ - 1].id + "/blob/main/BUGFIXES.md" : "https://github.com/gitrys/hetmann/releases");
+        });
         app_.on_nachricht_aktion([this] {
             if (update_hinweis_) { zeige_update(); return; }
             if (auto z = std::move(zurueck_)) z();
@@ -1179,6 +1200,82 @@ private:
                 });
             });
         });
+    }
+
+    // ------------------------------------------------ Was ist neu?
+
+    void oeffne_verlauf(int art) {
+        app_.set_rad(false);
+        waehle_verlauf(art);
+        app_.set_verlauf_offen(true);
+        if (verlauf_laedt_ || verlauf_da_) return;
+        verlauf_laedt_ = true;
+        zeige_verlauf();
+        std::vector<std::string> ids;
+        std::vector<fs::path> ordner{kern_.paket(), kern_.einst.ordner, system_::programmordner()};
+        for (auto &s : kern_.spiele) {
+            ids.push_back(s.id);
+            for (fs::path p = s.programm; !p.empty() && p != s.programm.root_path() && ordner.size() < 16; p = p.parent_path()) ordner.push_back(p);
+        }
+        std::thread([this, ids, ordner] {
+            Verlauf v = eigener_verlauf();
+            const bool gut = lies_verlauf(ids, ordner, v);
+            slint::invoke_from_event_loop([this, v, gut] {
+                verlauf_ = v;
+                verlauf_laedt_ = false;
+                verlauf_da_ = gut;
+                zeige_verlauf();
+            });
+        }).detach();
+    }
+
+    void waehle_verlauf(int art) {
+        verlauf_art_ = art;
+        verlauf_offen_ = {0};
+        app_.set_verlauf_wechsel(app_.get_verlauf_wechsel() + 1);
+        zeige_verlauf();
+    }
+
+    void zeige_verlauf() {
+        const int custom = (int)kern_.spiele.size() + 1;
+        std::vector<Wahl> arten{wahl(STARTER_NAME, verlauf_art_ == 0)};
+        for (int i = 1; i < custom; ++i) arten.push_back(wahl(kern_.spiele[i - 1].kurz, verlauf_art_ == i));
+        arten.push_back(wahl("Custom", verlauf_art_ == custom));
+        verlauf_arten_.setze(arten);
+
+        const Spiel *s = verlauf_art_ > 0 && verlauf_art_ < custom ? &kern_.spiele[verlauf_art_ - 1] : nullptr;
+        const auto &liste = s ? verlauf_.spiele[s->id] : verlauf_art_ ? verlauf_.custom : verlauf_.hetmann;
+        std::string da = s ? s->fassung : verlauf_art_ ? custom_marke(orte().custom) : STARTER_FASSUNG;
+        auto ist_da = [&](const Aenderung &a) { return !da.empty() && (verlauf_art_ == custom ? a.marke : a.fassung) == da; };
+        const size_t meine = std::find_if(liste.begin(), liste.end(), ist_da) - liste.begin();
+
+        std::vector<VerlaufZeile> zeilen;
+        for (size_t i = 0; i < liste.size(); ++i) {
+            const Aenderung &a = liste[i];
+            VerlaufZeile z{};
+            z.titel = SharedString(a.fassung + (a.fassung.empty() || a.titel.empty() ? "" : "  ·  ") + (a.fassung.empty() && a.titel.empty() ? "Ohne neue Nummer" : a.titel));
+            z.datum = SharedString(a.datum);
+            z.da = i == meine;
+            if (meine < liste.size()) z.stand = z.da ? "installiert" : i < meine && !a.fassung.empty() ? "noch nicht installiert" : "";
+            z.offen = verlauf_offen_.count(i) > 0;
+            auto punkte = std::make_shared<slint::VectorModel<VerlaufPunkt>>();
+            if (z.offen) for (const std::string &t : a.zeilen) {
+                const bool punkt = t.rfind("- ", 0) == 0;
+                VerlaufPunkt p{};
+                p.text = SharedString(punkt ? t.substr(2) : t);
+                p.punkt = punkt;
+                punkte->push_back(p);
+            }
+            z.punkte = punkte;
+            zeilen.push_back(z);
+        }
+        verlauf_zeilen_.setze(zeilen);
+
+        app_.set_verlauf_text(SharedString(verlauf_laedt_ ? "Lädt …"
+            : liste.empty() ? "MiauKuhs Liste kommt von GitHub, und das ist gerade nicht zu erreichen."
+            : !verlauf_da_ ? "GitHub ist gerade nicht zu erreichen, Neueres kann fehlen."
+            : s ? "Von MiauKuh. Gilt für Nativ, DOSBox und Browser, Ausnahmen stehen dabei."
+            : verlauf_art_ ? "Nur für die Schicksalsklinge. Die Nummer ist die von MiauKuh, auf der Custom beruht." : "Der Starter selbst."));
     }
 
     // In der Verknüpfung steht nur das Spiel. Alles andere liest der Start jedes Mal neu aus der starter.json.

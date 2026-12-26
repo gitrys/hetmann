@@ -1,6 +1,6 @@
 import { App } from "app.slint";
 import { Stil } from "stil.slint";
-import { T, Klick, FettText, Spalte, GruppeVersion, GruppeBild, GruppeKlang, GruppeStart, GruppeExtras, GruppeMods, Startarten, Spielknopf, Hauptknopf, Starthinweis, Verknuepfung, Radknopf } from "teile.slint";
+import { T, Klick, FettText, Spalte, GruppeVersion, GruppeBild, GruppeKlang, GruppeStart, GruppeExtras, GruppeMods, Startarten, Spielknopf, Hauptknopf, Starthinweis, Verknuepfung, Neuigkeiten, Radknopf } from "teile.slint";
 
 export component Heldenbrief {
     HorizontalLayout {
@@ -27,7 +27,10 @@ export component Heldenbrief {
                 Rectangle { horizontal-stretch: 1; }
                 Radknopf { }
             }
-            T { text: App.spiele[App.spiel].name; font-family: Stil.titel; font-size: 54px; }
+            HorizontalLayout {
+                T { text: App.spiele[App.spiel].name; font-family: Stil.titel; font-size: 54px; horizontal-stretch: 1; }
+                VerticalLayout { alignment: end; padding-bottom: 8px; Neuigkeiten { min-height: 24px; } }
+            }
             Rectangle { height: 8px; }
             if !App.spiele[App.spiel].bereit: VerticalLayout {
                 alignment: start; spacing: 24px; padding-top: 12px; vertical-stretch: 1;

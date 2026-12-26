@@ -36,6 +36,7 @@ Wer schon den Starter von MiauKuh benutzt: Er bleibt, wie er ist. Liegt Hetmann 
 - **Alle drei Teile in einem Fenster:** Original, Wichtige Fixes oder Alle Fixes, dazu Fenstergröße, Musik, Intro und Probenlog
 - **Verknüpfung auf dem Desktop:** startet ein Spiel sofort, so wie es zuletzt eingestellt war
 - **Updates:** Beim Öffnen sieht Hetmann nach neuen Fassungen von sich, Custom und MiauKuhs Programmen und spielt sie auf Klick ein. MiauKuhs Dateien kommen unverändert direkt von MiauKuh, für Nativ und DOSBox. Abschalten geht oben rechts unter „Starter“
+- **Was ist neu?** Zeigt für jedes Spiel, für Custom und für Hetmann selbst, was sich von Fassung zu Fassung geändert hat, zurück bis zur ersten. Zu den Spielen ist es die Liste von MiauKuh
 - **Drei Designs:** Heldenbrief, Gemälde und Drei Tafeln, ebenfalls unter „Starter“. Dort stellt man auch die Größe der Oberfläche ein
 
 | Gemälde | Drei Tafeln |

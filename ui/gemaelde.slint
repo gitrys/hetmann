@@ -1,6 +1,6 @@
 import { App, Seite, Wahl } from "app.slint";
 import { Stil } from "stil.slint";
-import { T, Info, Klick, Pfeil, Verweis, Spalte, Bild, KlangListe, ExtrasListe, ModsListe, Profilzeile, Infozeichen, Lautstaerke, Startarten, Spielknopf, Hauptknopf, Starthinweis, Verknuepfung, Radknopf } from "teile.slint";
+import { T, Info, Klick, Pfeil, Verweis, Spalte, Bild, KlangListe, ExtrasListe, ModsListe, Profilzeile, Infozeichen, Lautstaerke, Startarten, Spielknopf, Hauptknopf, Starthinweis, Verknuepfung, Neuigkeiten, Radknopf } from "teile.slint";
 
 component Zeile {
     in property <int> nr;
@@ -135,7 +135,7 @@ export component Gemaelde {
                     Spielknopf { min-height: 62px; }
                     Startarten { min-height: 48px; groesse: 16px; }
                     Starthinweis { height: 52px; wrap: word-wrap; }
-                    HorizontalLayout { alignment: end; Verknuepfung { min-height: 24px; } }
+                    HorizontalLayout { alignment: space-between; Neuigkeiten { min-height: 24px; seite: left; } Verknuepfung { min-height: 24px; } }
                 }
             }
         }
