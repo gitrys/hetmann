@@ -739,7 +739,7 @@ export component Bild inherits Rectangle {
     in property <image> quelle;
     in property <float> px: 0.5;
     in property <float> py: 0.5;
-    property <float> f: max(root.width / 1px / max(quelle.width, 1), root.height / 1px / max(quelle.height, 1));
+    in property <float> f: max(root.width / 1px / max(quelle.width, 1), root.height / 1px / max(quelle.height, 1));
     clip: true;
     Image {
         source: root.quelle;

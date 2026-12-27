@@ -1,6 +1,6 @@
 import { App } from "app.slint";
 import { Stil } from "stil.slint";
-import { T, Klick, FettText, Spalte, GruppeVersion, GruppeBild, GruppeKlang, GruppeStart, GruppeExtras, GruppeMods, Startarten, Spielknopf, Hauptknopf, Starthinweis, Verknuepfung, Neuigkeiten, Radknopf } from "teile.slint";
+import { T, Klick, Bild, FettText, Spalte, GruppeVersion, GruppeBild, GruppeKlang, GruppeStart, GruppeExtras, GruppeMods, Startarten, Spielknopf, Hauptknopf, Starthinweis, Verknuepfung, Neuigkeiten, Radknopf } from "teile.slint";
 
 export component Heldenbrief {
     HorizontalLayout {
@@ -8,12 +8,7 @@ export component Heldenbrief {
             width: clamp(root.width - 830px, 350px, 436px);
             clip: true;
             background: Stil.grund;
-            ritter := Image {
-                x: -70px; y: -44px;
-                height: max(912px, parent.height + 92px);
-                width: self.height * self.source.width / self.source.height;
-                source: @image-url("bilder/ritter.jpg");
-            }
+            Bild { width: 100%; height: 100%; quelle: Stil.stiche[App.spiel]; px: App.spiel == 0 ? 0.52 : App.spiel == 1 ? 0.5 : 0.55; }
         }
         VerticalLayout {
             padding: 44px; padding-top: 22px; padding-bottom: 16px; padding-right: 34px;
