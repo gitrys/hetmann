@@ -1,5 +1,8 @@
 {
   "hetmann": [
+    {"fassung": "0.2.9", "datum": "27.12.2026", "titel": "Neue Bilder", "neu": [
+      "Jedes der drei Spiele hat neue Bilder: ein gemaltes für „Gemälde“ und „Drei Tafeln“ und einen Kupferstich für den „Heldenbrief“.",
+      "In „Drei Tafeln“ gleiten die Bilder beim Wechsel an ihren Platz, statt zu springen."]},
     {"fassung": "0.2.8", "datum": "26.12.2026", "titel": "Was ist neu?", "neu": [
       "Hetmann zeigt, was sich geändert hat: bei jedem der drei Spiele, bei Custom und bei Hetmann selbst, zurück bis zur ersten Fassung.",
       "Zu finden über „Was ist neu?“ beim gewählten Spiel und oben rechts unter „Starter“."]},
