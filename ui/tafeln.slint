@@ -29,7 +29,7 @@ component Kurz inherits Klick {
 
 export component Tafeln {
     property <bool> voll: App.alles && App.spiele[App.spiel].bereit;
-    // Wo alles am Ende steht. Danach richtet sich die Schrift, sie wandert beim Wechsel nicht mit.
+    // Wo alles am Ende steht. Danach richten sich die Einstellungen, sie wandern beim Wechsel nicht mit.
     property <length> eins: (root.width - 6px) / 4.36;
     property <length> gross: root.width - 6px - 2 * eins;
     // Gerade sichtbare Maße. Nur die Anteile sind animiert, beim Ziehen am Fenster folgt alles sofort.
@@ -40,6 +40,8 @@ export component Tafeln {
     property <length> mehr: root.width - 2 * luecke - 3 * schmal;
     property <duration> dauer: 450ms;
     property <easing> gleiten: cubic-bezier(0.4, 0, 0.2, 1);
+
+    pure function fuellt(w: length, h: length, b: image) -> float { return max(w / 1px / b.width, h / 1px / b.height); }
 
     for s[i] in App.spiele: tafel := Rectangle {
         property <bool> an: i == App.spiel;
@@ -55,6 +57,9 @@ export component Tafeln {
         foto := Bild {
             x: 0px; y: 0px; width: parent.width; height: parent.height - parent.offen * (parent.height - (parent.height * 58% * (1 - root.anteil-voll) + 240px * root.anteil-voll));
             quelle: Stil.bilder[i];
+            // Die Größe des Bildes geht geradewegs vom Anfang zum Ende. Würde sie sich nach der Tafel richten, schrumpfte es unterwegs zu weit und spränge am Schluss zurück.
+            f: root.fuellt(root.eins, root.height, self.quelle) * (1 - tafel.offen) + tafel.offen
+                * (root.fuellt(root.gross, root.height * 58%, self.quelle) * (1 - root.anteil-voll) + root.fuellt(root.width, 240px, self.quelle) * root.anteil-voll);
             px: i == 0 ? 0.42 : i == 1 ? 0.51 : 0.89; py: i == 0 ? 0.08 : i == 1 ? 0.15 : 0.05;
         }
         Rectangle {
@@ -68,15 +73,15 @@ export component Tafeln {
             geklickt => { App.zu-spiel(i); }
             Rectangle { background: kl.drauf ? #ffffff10 : transparent; }
             VerticalLayout {
-                opacity: 0; init => { self.opacity = 1; } animate opacity { duration: root.dauer; easing: ease-in; }
-                x: tafel.ziel-x - tafel.x + 28px; width: root.eins - 44px; y: parent.height - self.height - 34px; height: self.preferred-height; spacing: 8px;
+                opacity: 0; init => { self.opacity = 1; } animate opacity { duration: root.dauer; easing: ease-in-out; }
+                x: 28px; width: root.eins - 44px; y: parent.height - self.height - 34px; height: self.preferred-height; spacing: 8px;
                 T { text: s.kurz; font-family: Stil.titel; font-size: 30px; wrap: word-wrap; }
                 T { text: s.zeile; color: #cfd1d2; wrap: word-wrap; }
             }
         }
 
         if tafel.an && !root.voll: VerticalLayout {
-            opacity: 0; init => { self.opacity = 1; } animate opacity { duration: root.dauer; easing: ease-in; }
+            opacity: 0; init => { self.opacity = 1; } animate opacity { duration: root.dauer; easing: ease-in-out; }
             x: tafel.ziel-x - tafel.x + 40px; width: max(590px, root.gross - 80px); y: parent.height - self.height - 24px; height: self.preferred-height;
             T { text: s.name; font-family: Stil.titel; font-size: 52px; }
             T { text: s.zeile; color: #cfd1d2; }
@@ -114,7 +119,7 @@ export component Tafeln {
         }
 
         if tafel.an && root.voll: VerticalLayout {
-            opacity: 0; init => { self.opacity = 1; } animate opacity { duration: root.dauer; easing: ease-in; }
+            opacity: 0; init => { self.opacity = 1; } animate opacity { duration: root.dauer; easing: ease-in-out; }
             x: -tafel.x; width: root.width; y: 0px; height: parent.height;
             padding: 48px; padding-top: 88px; padding-bottom: 22px;
             HorizontalLayout {
