@@ -78,7 +78,7 @@ jobs:
           # Ältere Entwürfe, die nie veröffentlicht wurden, sind damit überholt
           gh api "repos/$GH_REPO/releases?per_page=100" --jq '.[] | select(.draft and (.tag_name | startswith("custom-"))) | .id' |
             while read -r id; do gh api -X DELETE "repos/$GH_REPO/releases/$id"; done
-          gh release create "$marke" --draft --prerelease --target "$GITHUB_SHA" --title "$titel" --notes-file aus/text.md aus/dateien/*
+          gh release create "$marke" --draft --latest=false --target "$GITHUB_SHA" --title "$titel" --notes-file aus/text.md aus/dateien/*
           {
             echo "GitHub hat $titel gebaut. Hetmann bietet das Update an, sobald der Entwurf veröffentlicht ist:"
             echo
