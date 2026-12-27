@@ -1,5 +1,5 @@
-# Sieht jede Stunde nach, ob es von MiauKuh oder in Custom etwas Neues gibt. Dann baut es Custom neu und legt einen
-# Entwurf für eine Veröffentlichung an. Erst wenn den jemand von Hand veröffentlicht, bietet Hetmann das Update an.
+# Sieht jede Stunde nach, ob es von MiauKuh oder in Custom etwas Neues gibt. Dann baut es Custom neu und
+# veröffentlicht es, Hetmann bietet das Update danach von selbst an. Ein Issue gibt es nur, wenn etwas schiefgeht.
 name: Custom bauen
 
 on:
@@ -57,7 +57,7 @@ jobs:
           path: aus
           retention-days: 5
 
-  entwurf:
+  veroeffentlichen:
     needs: [nachsehen, bauen]
     runs-on: ubuntu-24.04
     permissions:
@@ -75,26 +75,18 @@ jobs:
           set -euo pipefail
           marke=$(cat aus/marke); titel=$(cat aus/titel)
           [[ $marke =~ ^custom-[0-9]{8}-[0-9]{4}$ ]]
-          # Ältere Entwürfe, die nie veröffentlicht wurden, sind damit überholt
+          # Liegengebliebene Entwürfe sind damit überholt
           gh api "repos/$GH_REPO/releases?per_page=100" --jq '.[] | select(.draft and (.tag_name | startswith("custom-"))) | .id' |
             while read -r id; do gh api -X DELETE "repos/$GH_REPO/releases/$id"; done
-          gh release create "$marke" --draft --latest=false --target "$GITHUB_SHA" --title "$titel" --notes-file aus/text.md aus/dateien/*
-          {
-            echo "GitHub hat $titel gebaut. Hetmann bietet das Update an, sobald der Entwurf veröffentlicht ist:"
-            echo
-            echo "1. [Releases](https://github.com/$GH_REPO/releases) öffnen, ganz oben steht der Entwurf."
-            echo "2. Wer mag, lädt das Zip „Custom_…“ und probiert es aus."
-            echo "3. Auf den Stift klicken, dann unten auf „Publish release“."
-            echo
-            if [ "$(cat aus/daten_neu)" = ja ]; then echo "MiauKuhs Spieldaten (SCHICK.DAT.ndp) sind anders als in Custom. Ob die Text-Mods noch passen, ist hier nicht geprüft."; fi
-          } > meldung.md
-          # Bescheide zu älteren Entwürfen und behobenen Fehlern sind damit erledigt
+          # gh lädt erst alle Dateien hoch und macht die Veröffentlichung dann sichtbar
+          gh release create "$marke" --latest=false --target "$GITHUB_SHA" --title "$titel" --notes-file aus/text.md aus/dateien/*
+          if [ "$(cat aus/daten_neu)" = ja ]; then echo "::warning::MiauKuhs Spieldaten (SCHICK.DAT.ndp) sind anders als in Custom. Ob die Text-Mods noch passen, ist hier nicht geprüft."; fi
+          # Offene Bescheide sind damit erledigt
           gh api "repos/$GH_REPO/issues?state=open&per_page=100" --jq '.[] | select(.user.login == "github-actions[bot]" and (.pull_request | not) and (.title | test("wartet auf die Veröffentlichung$|^Custom ließ sich nicht bauen$"))) | .number' |
-            while read -r nr; do gh issue close "$nr" --reason "not planned"; done
-          gh issue create --title "$titel wartet auf die Veröffentlichung" --body-file meldung.md --assignee "$GITHUB_REPOSITORY_OWNER"
+            while read -r nr; do gh issue close "$nr" --reason completed; done
 
   fehlschlag:
-    needs: [nachsehen, bauen, entwurf]
+    needs: [nachsehen, bauen, veroeffentlichen]
     if: failure() && needs.nachsehen.result == 'success'
     runs-on: ubuntu-24.04
     permissions:
