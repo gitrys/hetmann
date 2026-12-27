@@ -49,8 +49,8 @@ Das Zip zum Weitergeben macht `cmake/paket.sh <Hetmann.exe> <Custom-Ordner> <Aus
 ### Custom baut sich selbst
 
 [`.github/workflows/custom.yml`](.github/workflows/custom.yml) sieht jede Stunde nach, ob MiauKuh oder der Branch `custom` etwas Neues hat. Wenn ja, führt
-`cmake/custom_update.sh` beides zusammen, baut die drei EXEs und legt einen Entwurf unter Releases an, dazu ein Issue als Bescheid. Erst nach „Publish release“
-bietet Hetmann das Update an. Passen die Änderungen nicht zusammen, kommt stattdessen ein Issue mit dem Protokoll.
+`cmake/custom_update.sh` beides zusammen, baut die drei EXEs und veröffentlicht sie unter Releases. Hetmann bietet das Update danach von selbst an,
+im Spiel getestet ist es dann noch nicht. Passen die Änderungen nicht zusammen, kommt stattdessen ein Issue mit dem Protokoll.
 
 Hetmann erkennt Updates am Namen: `custom-<Datum>-<Uhrzeit>` mit `Custom_….zip`, verglichen mit „Gebaut“ in der `STAND.txt`, und `v<Fassung>` mit `Hetmann_….zip`.
 Zum Prüfen nimmt er über die Umgebungsvariable `HETMANN_UPDATES` eine andere Adresse mit derselben JSON-Antwort.
